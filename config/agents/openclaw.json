@@ -1,0 +1,23 @@
+{
+  "_doc": "符合 OpenClaw 规范（JSON5 概念以 JSON 表达）：三道权限闸全部收紧 + 容器断网。绝不在 OT 内运行。",
+  "agents": {
+    "defaults": { "model": { "primary": "anthropic/claude-opus-4-8" } },
+    "list": [
+      {
+        "id": "line-readonly-researcher",
+        "tools": { "allow": ["read", "web_search"], "deny": ["write", "edit", "exec"] }
+      }
+    ]
+  },
+  "tools": {
+    "sandbox": { "tools": { "allow": ["read", "web_search"] } }
+  },
+  "sandbox": {
+    "docker": { "network": "none", "readOnly": true, "capDrop": ["ALL"] }
+  },
+  "channels": {
+    "slack": { "allowFrom": ["U0XXXXXX"], "groups": { "*": { "requireMention": true } } }
+  },
+  "env": { "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY}" },
+  "autoUpdate": false
+}

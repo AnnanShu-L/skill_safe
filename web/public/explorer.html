@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>产线 AI Agent 安全架构 · 交互式</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d1117; --bg-1:#141b22; --bg-2:#1a222b; --bg-3:#232c36;
+    --line:#2b3540; --line-bright:#3a4654;
+    --ink:#e7edf3; --ink-2:#aab6c2; --ink-3:#6b7884;
+    --go:#3fb950; --go-dim:rgba(63,185,80,.13);
+    --warn:#e0a13b; --warn-dim:rgba(224,161,59,.13);
+    --stop:#ef5350; --stop-dim:rgba(239,83,80,.13);
+    --schem:#4cc4d6; --schem-dim:rgba(76,196,214,.12);
+    --hazard-a:#e0a13b; --hazard-b:#15191f;
+    --font-display:"Saira Semi Condensed",system-ui,sans-serif;
+    --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --maxw:1340px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--font-body);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(1100px 520px at 82% -8%, rgba(76,196,214,.06), transparent 60%),
+      radial-gradient(900px 480px at -6% 12%, rgba(224,161,59,.04), transparent 55%);
+    background-attachment:fixed;
+  }
+  ::selection{background:rgba(76,196,214,.28);color:#fff}
+
+  /* console */
+  .console{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:space-between;
+    gap:16px;padding:9px 22px;background:rgba(13,17,23,.85);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);font-family:var(--font-display);text-transform:uppercase;
+    letter-spacing:.12em;font-size:12.5px;}
+  .console .mark{display:flex;align-items:center;gap:10px;color:var(--ink)}
+  .console .glyph{width:16px;height:16px;border:1.5px solid var(--schem);transform:rotate(45deg);
+    box-shadow:0 0 10px rgba(76,196,214,.5) inset;flex:none}
+  .console .read{display:flex;gap:18px;color:var(--ink-3);flex-wrap:wrap;justify-content:flex-end}
+  .console .read b{color:var(--ink-2);font-weight:600}
+  .console .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--go);
+    box-shadow:0 0 8px var(--go);margin-right:6px;vertical-align:middle;animation:pulse 2.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.console .dot{animation:none}}
+
+  .shell{max-width:var(--maxw);margin:0 auto;padding:0 22px}
+
+  header.hero{padding:38px 0 14px}
+  .eyebrow{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.2em;font-size:12.5px;
+    color:var(--schem);margin:0 0 14px;display:flex;align-items:center;gap:12px}
+  .eyebrow::before{content:"";width:34px;height:1px;background:var(--schem);opacity:.6}
+  h1{font-family:var(--font-display);font-weight:700;font-size:clamp(28px,4vw,44px);line-height:1.05;
+    letter-spacing:-.01em;margin:0 0 12px}
+  h1 .accent{color:var(--schem)}
+  .sub{font-size:clamp(15px,1.6vw,17px);color:var(--ink-2);max-width:74ch;margin:0}
+  .sub b{color:var(--ink);font-weight:600}
+
+  /* control strip */
+  .controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:22px 0 14px;
+    padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--bg-1)}
+  .cgroup{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .clabel{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.12em;font-size:11px;
+    color:var(--ink-3)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.06em;font-size:12px;
+    background:transparent;border:none;border-right:1px solid var(--line);color:var(--ink-2);
+    padding:7px 13px;cursor:pointer;transition:.15s;display:flex;align-items:center;gap:7px}
+  .seg button:last-child{border-right:none}
+  .seg button:hover{background:rgba(255,255,255,.03);color:var(--ink)}
+  .seg button[aria-pressed="true"]{background:var(--bg-3);color:var(--ink)}
+  .seg button .sw{width:18px;height:3px;border-radius:2px;display:inline-block}
+  .sw-read{background:var(--schem)} .sw-write{background:var(--warn)} .sw-blocked{background:var(--stop)}
+  .seg button[data-filter="read"][aria-pressed="true"]{box-shadow:inset 0 -2px 0 var(--schem)}
+  .seg button[data-filter="write"][aria-pressed="true"]{box-shadow:inset 0 -2px 0 var(--warn)}
+  .seg button[data-filter="blocked"][aria-pressed="true"]{box-shadow:inset 0 -2px 0 var(--stop)}
+
+  .toggle{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+  .toggle .track{width:42px;height:23px;border-radius:20px;background:var(--bg-3);border:1px solid var(--line);
+    position:relative;transition:.2s;flex:none}
+  .toggle .knob{position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;
+    background:var(--ink-3);transition:.2s}
+  .toggle.on .track{background:var(--stop-dim);border-color:var(--stop)}
+  .toggle.on .knob{left:21px;background:var(--stop);box-shadow:0 0 9px var(--stop)}
+  .toggle .tlabel{font-size:13.5px;color:var(--ink-2)}
+  .toggle.on .tlabel{color:var(--stop)}
+
+  /* main stage layout */
+  .stage{display:grid;grid-template-columns:1fr 382px;gap:20px;align-items:start;margin-bottom:10px}
+
+  .diagram{border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#10161d,#0d1117);
+    padding:8px;overflow-x:auto}
+  .diagram svg{display:block;width:100%;min-width:720px;height:auto}
+
+  /* svg element styling */
+  .zone{fill:#10161d;stroke:#2b3540}
+  .zone.ot{fill:#0f1612}
+  .ztitle{font-family:var(--font-display);font-size:12.5px;font-weight:600;letter-spacing:1.4px;
+    text-transform:uppercase;fill:#6b7884}
+  .nrect{fill:#161b22;stroke:#3a4654;transition:stroke .18s, filter .18s, fill .18s}
+  .nrect.gw{fill:#15202a;stroke:#4cc4d6;stroke-width:1.5}
+  .nrect.sis{fill:#0e1a13;stroke:#3fb950;stroke-width:1.5}
+  .nrect.clamp{fill:#1c1a12;stroke:#e0a13b}
+  .nrect.egress{fill:#141b22;stroke:#4cc4d6;stroke-dasharray:4 3}
+  .ntitle{font-family:Inter,sans-serif;font-size:13.5px;font-weight:600;fill:#e7edf3;pointer-events:none}
+  .nsub{font-family:Inter,sans-serif;font-size:11px;fill:#aab6c2;pointer-events:none}
+  .nsmall{font-family:'Saira Semi Condensed',sans-serif;font-size:10.5px;fill:#7ee08a;
+    letter-spacing:.4px;pointer-events:none}
+  .node{cursor:pointer;outline:none}
+  .node:focus-visible .nrect{stroke:#fff;stroke-width:2}
+  .node:hover .nrect{stroke:var(--schem);filter:drop-shadow(0 0 6px rgba(76,196,214,.4))}
+  .node.gw-node:hover .nrect, .node.sis-node:hover .nrect{filter:drop-shadow(0 0 7px rgba(76,196,214,.45))}
+  .node.active .nrect{stroke:var(--schem);stroke-width:2.5;filter:drop-shadow(0 0 9px rgba(76,196,214,.55))}
+  .node.active .nrect.clamp{stroke:var(--warn);filter:drop-shadow(0 0 9px rgba(224,161,59,.55))}
+  .node.active .nrect.sis{stroke:var(--go);filter:drop-shadow(0 0 9px rgba(63,185,80,.5))}
+  .node.dim{opacity:.32}
+  .node.compromised .nrect{stroke:var(--stop);stroke-width:2.5;fill:#1c1216;
+    filter:drop-shadow(0 0 10px rgba(239,83,80,.6));animation:cpulse 1.6s infinite}
+  @keyframes cpulse{0%,100%{filter:drop-shadow(0 0 6px rgba(239,83,80,.4))}50%{filter:drop-shadow(0 0 13px rgba(239,83,80,.75))}}
+  @media (prefers-reduced-motion:reduce){.node.compromised .nrect{animation:none}}
+
+  .flow{fill:none;stroke-width:2;transition:opacity .18s, stroke-width .18s}
+  .c-read{stroke:var(--schem)}
+  .c-write{stroke:var(--warn)}
+  .c-blocked{stroke:var(--stop);stroke-dasharray:6 5}
+  .c-policy{stroke:var(--schem);stroke-dasharray:5 4;opacity:.85}
+  .c-audit{stroke:var(--schem);stroke-dasharray:3 4;opacity:.7}
+  .flow.dim{opacity:.09}
+  .flow.active{stroke-width:3.2;opacity:1;stroke-dasharray:7 5;animation:flow .9s linear infinite}
+  .flow.active.c-blocked{stroke-width:3.2}
+  @keyframes flow{to{stroke-dashoffset:-24}}
+  @media (prefers-reduced-motion:reduce){.flow.active{animation:none}}
+  .blocked-emph{opacity:1 !important;stroke-width:3 !important;animation:bpulse 1s infinite}
+  @keyframes bpulse{0%,100%{opacity:.55}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.blocked-emph{animation:none}}
+
+  .flabel{font-family:'Saira Semi Condensed',sans-serif;font-size:10.5px;letter-spacing:.4px;fill:#cfe9ee}
+  .flabel.w{fill:#f1c477} .flabel.r{fill:#ef8784}
+  .xmark{font-size:15px;font-weight:700;fill:#ef5350;pointer-events:none}
+  .xcirc{fill:#1c1218;stroke:#ef5350;stroke-width:2}
+  .gap-line{stroke:#3a4654;stroke-dasharray:3 5;stroke-width:1.4}
+  .packet{fill:#fff;stroke:#4cc4d6;stroke-width:2;opacity:0;transition:transform .5s ease, opacity .25s}
+  @media (prefers-reduced-motion:reduce){.packet{transition:opacity .2s}}
+
+  /* detail panel */
+  .panel{border:1px solid var(--line);border-radius:12px;background:var(--bg-1);padding:20px 20px 22px;
+    position:sticky;top:74px;min-height:420px;max-height:calc(100vh - 92px);overflow:auto}
+  .p-eyebrow{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.16em;font-size:11px;
+    color:var(--schem);margin-bottom:7px}
+  .p-eyebrow.warn{color:var(--warn)} .p-eyebrow.stop{color:var(--stop)} .p-eyebrow.go{color:var(--go)}
+  .p-title{font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--ink);margin:0 0 10px;line-height:1.15}
+  .p-role{font-size:14px;color:var(--ink-2);margin:0 0 16px}
+  .p-sec{margin-top:14px}
+  .p-sl{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.11em;font-size:10.5px;
+    color:var(--ink-3);margin-bottom:8px}
+  .p-list{list-style:none;padding:0;margin:0}
+  .p-list li{position:relative;padding-left:18px;font-size:13.5px;color:var(--ink-2);margin-bottom:7px;line-height:1.45}
+  .p-list li::before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--schem)}
+  .p-list.stop li::before{background:var(--stop)}
+  .p-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .p-chip{font-family:var(--font-mono);font-size:11px;color:#cfe9ee;background:var(--bg-3);
+    border:1px solid var(--line);border-radius:5px;padding:3px 8px;cursor:pointer;transition:.15s}
+  .p-chip:hover{border-color:var(--schem);color:#fff}
+  .p-code{font-family:var(--font-mono);font-size:12px;line-height:1.6;color:#cfe9ee;background:var(--bg-2);
+    border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:12px;white-space:pre-wrap;
+    word-break:break-word}
+  .p-ref{font-size:12.5px;color:var(--ink-3);margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .p-ref b{color:var(--schem);font-weight:600}
+  .p-hint{font-size:13px;color:var(--ink-3);margin-top:4px}
+
+  /* in-panel concrete-implementation code blocks */
+  .cb{margin:10px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg-2)}
+  .cb figcaption{display:flex;align-items:center;gap:8px;background:var(--bg-1);border-bottom:1px solid var(--line);padding:6px 10px}
+  .cb .cb-l{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.06em;font-size:9.5px;
+    color:var(--bg);background:var(--schem);padding:2px 7px;border-radius:4px;font-weight:700;flex:none}
+  .cb .cb-f{font-family:var(--font-mono);font-size:11px;color:var(--ink-2);overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .cb .cb-copy{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.07em;font-size:10px;
+    background:transparent;border:1px solid var(--line);color:var(--ink-2);border-radius:5px;padding:3px 9px;
+    cursor:pointer;transition:.15s;flex:none}
+  .cb .cb-copy:hover{border-color:var(--schem);color:var(--schem)}
+  .cb pre{margin:0;padding:11px 12px;overflow-x:auto;font-family:var(--font-mono);font-size:11.5px;
+    line-height:1.55;color:#d6e2e6;white-space:pre;-webkit-overflow-scrolling:touch}
+  .p-redlines{display:grid;gap:10px;margin-top:16px}
+  .redcard{border:1px solid var(--line);border-left:3px solid var(--stop);border-radius:0 8px 8px 0;
+    background:linear-gradient(90deg,var(--stop-dim),transparent 70%);padding:12px 14px}
+  .redcard.go{border-left-color:var(--go);background:linear-gradient(90deg,var(--go-dim),transparent 70%)}
+  .redcard .rh{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.08em;font-size:11.5px;
+    color:var(--stop);margin-bottom:4px}
+  .redcard.go .rh{color:var(--go)}
+  .redcard p{margin:0;font-size:13px;color:var(--ink-2)}
+
+  /* player */
+  .player{border:1px solid var(--line);border-radius:12px;background:var(--bg-1);padding:16px 18px;margin:16px 0}
+  .player .ph{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  .player .pt{font-family:var(--font-display);font-weight:700;font-size:18px;color:var(--ink);display:flex;align-items:center;gap:10px}
+  .player .pt .tag{font-family:var(--font-mono);font-size:11px;color:var(--warn);border:1px solid rgba(224,161,59,.4);
+    border-radius:5px;padding:2px 8px;font-weight:400}
+  .pbtns{display:flex;gap:8px}
+  .pbtn{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.07em;font-size:12px;
+    background:transparent;border:1px solid var(--line);color:var(--ink-2);border-radius:7px;padding:7px 14px;
+    cursor:pointer;transition:.15s;display:flex;align-items:center;gap:7px}
+  .pbtn:hover{border-color:var(--schem);color:var(--schem)}
+  .pbtn.play{border-color:var(--schem);color:var(--schem)}
+  .pbtn.play.on{background:var(--schem);color:var(--bg)}
+  .rail{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:4px}
+  .rstep{height:6px;border-radius:3px;background:var(--bg-3);cursor:pointer;transition:.18s}
+  .rstep:hover{background:var(--line-bright)}
+  .rstep.done{background:var(--schem);opacity:.45}
+  .rstep.cur{background:var(--schem);box-shadow:0 0 9px rgba(76,196,214,.6)}
+  .rnums{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:6px}
+  .rnums span{font-family:var(--font-mono);font-size:10px;color:var(--ink-3);text-align:center}
+  .rnums span.cur{color:var(--schem)}
+
+  /* layers bar */
+  .lbar{margin:18px 0}
+  .lbar .lh{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.13em;font-size:11px;
+    color:var(--ink-3);margin-bottom:10px}
+  .lchips{display:flex;flex-wrap:wrap;gap:8px}
+  .lchip{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:13px;
+    border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer;color:var(--ink-2);transition:.15s;background:var(--bg-1)}
+  .lchip:hover{border-color:var(--line-bright);color:var(--ink)}
+  .lchip[aria-pressed="true"]{border-color:var(--schem);color:var(--schem);background:var(--schem-dim)}
+  .lchip b{font-weight:700;color:var(--schem)}
+
+  /* reference area below */
+  .ref-sec{margin:34px 0 0;padding-top:30px;border-top:1px solid var(--line)}
+  .ref-tag{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.16em;font-size:12px;
+    color:var(--ink-3);display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .ref-tag .rule{flex:1;height:1px;background:var(--line)}
+  h2{font-family:var(--font-display);font-weight:700;font-size:clamp(22px,2.6vw,28px);margin:0 0 14px;letter-spacing:-.005em}
+  .tablecard{border:1px solid var(--line);border-radius:11px;overflow:hidden;overflow-x:auto;margin-bottom:10px}
+  table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+  thead th{background:var(--bg-2);text-align:left;font-family:var(--font-display);text-transform:uppercase;
+    letter-spacing:.08em;font-size:11.5px;color:var(--ink-2);padding:12px 15px;border-bottom:1px solid var(--line);font-weight:600}
+  tbody td{padding:12px 15px;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:rgba(255,255,255,.018)}
+  .lamp{display:inline-flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+  .lamp::before{content:"";width:10px;height:10px;border-radius:50%;flex:none}
+  .lamp.go{color:var(--go)}.lamp.go::before{background:var(--go);box-shadow:0 0 8px var(--go)}
+  .lamp.warn{color:var(--warn)}.lamp.warn::before{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+  .lamp.stop{color:var(--stop)}.lamp.stop::before{background:var(--stop);box-shadow:0 0 8px var(--stop)}
+  .note{border:1px solid var(--line);border-left:3px solid var(--schem);background:var(--bg-1);
+    border-radius:0 9px 9px 0;padding:14px 18px;margin:16px 0;font-size:14px}
+  .note .nh{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.1em;font-size:12px;
+    color:var(--ink);margin-bottom:6px}
+  .note p{margin:0;color:var(--ink-2)}
+  code.inl{font-family:var(--font-mono);font-size:.86em;background:var(--bg-2);border:1px solid var(--line);
+    border-radius:5px;padding:1px 6px;color:#cfe9ee}
+
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 40px;font-size:12.5px;color:var(--ink-3)}
+  footer .ft{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.12em;color:var(--ink-2);margin-bottom:8px}
+
+  /* responsive */
+  @media (max-width:1040px){
+    .stage{grid-template-columns:1fr}
+    .panel{position:static;min-height:0;max-height:none;overflow:visible}
+  }
+  @media (max-width:640px){
+    .shell{padding:0 14px}
+    .controls{gap:12px 16px}
+    .rail,.rnums{grid-template-columns:repeat(8,1fr)}
+  }
+  @media print{.console{display:none}.panel{position:static}}
+</style>
+</head>
+<body>
+
+<div class="console">
+  <span class="mark"><span class="glyph"></span> Agent–OT 安全架构 · 交互</span>
+  <span class="read">
+    <span><span class="dot"></span>LIVE MODEL</span>
+    <span>目标 <b>IEC 62443 SL-2+</b></span>
+    <span>原则 <b>假设失陷 / 最小权限</b></span>
+  </span>
+</div>
+
+<div class="shell">
+  <header class="hero">
+    <p class="eyebrow">Interactive Reference Architecture</p>
+    <h1>产线 AI Agent 安全架构 · <span class="accent">可交互浏览</span></h1>
+    <p class="sub">点击架构里的任意组件查看它的职责与控制；用筛选器切换<b>读取 / 写入 / 被阻断</b>的数据流；播放"一次写操作"看请求如何被逐层接住；或打开"假设失陷"看即使 Agent 被攻破，<b>爆炸半径如何被收住</b>。这是规范文档的交互式姊妹页。</p>
+  </header>
+
+  <!-- control strip -->
+  <div class="controls">
+    <div class="cgroup">
+      <span class="clabel">数据流</span>
+      <div class="seg" id="filterSeg" role="group" aria-label="数据流筛选">
+        <button data-filter="all" aria-pressed="true">全部</button>
+        <button data-filter="read" aria-pressed="false"><span class="sw sw-read"></span>读取</button>
+        <button data-filter="write" aria-pressed="false"><span class="sw sw-write"></span>写入</button>
+        <button data-filter="blocked" aria-pressed="false"><span class="sw sw-blocked"></span>阻断</button>
+      </div>
+    </div>
+    <div class="cgroup">
+      <span class="clabel">场景</span>
+      <div class="toggle" id="breachToggle" role="switch" aria-checked="false" tabindex="0">
+        <span class="track"><span class="knob"></span></span>
+        <span class="tlabel">假设 Agent 运行时已被攻破</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- main stage -->
+  <div class="stage">
+    <div class="diagram" id="diagram">
+      <svg viewBox="0 0 1000 690" role="img" aria-label="产线 AI Agent 安全参考架构（可交互）">
+        <defs>
+          <pattern id="hz" width="14" height="14" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+            <rect width="14" height="14" fill="#15191f"/><rect width="7" height="14" fill="#e0a13b"/>
+          </pattern>
+          <marker id="ac" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#4cc4d6"/></marker>
+          <marker id="aw" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#e0a13b"/></marker>
+          <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#ef5350"/></marker>
+        </defs>
+
+        <!-- ===== FLOWS (drawn first, under nodes) ===== -->
+        <!-- agents -> egress -->
+        <path id="f-claude-egress" class="flow c-read" data-flow="read write" d="M125,127 L455,150" marker-end="url(#ac)"/>
+        <path id="f-opencode-egress" class="flow c-read" data-flow="read write" d="M333,127 L495,150" marker-end="url(#ac)"/>
+        <path id="f-openclaw-egress" class="flow c-read" data-flow="read write" d="M548,127 L538,150" marker-end="url(#ac)"/>
+        <!-- northbound: egress -> gateway (only app path) -->
+        <path id="nb" class="flow c-read" data-flow="read write" d="M500,201 L500,279" marker-end="url(#ac)"/>
+        <!-- gateway <-> opa -->
+        <path id="f-gw-opa" class="flow c-policy" data-flow="write" d="M391,322 L221,321" marker-end="url(#ac)"/>
+        <!-- human -> gateway (approval) -->
+        <path id="f-human-gw" class="flow c-write" data-flow="write" d="M221,396 L391,358" marker-end="url(#aw)"/>
+        <!-- gateway -> historian (read) -->
+        <path id="f-gw-historian" class="flow c-read" data-flow="read" d="M609,312 L689,314" marker-end="url(#ac)"/>
+        <!-- gateway -> audit -->
+        <path id="f-gw-audit" class="flow c-audit" data-flow="read write audit" d="M609,356 L689,392" marker-end="url(#ac)"/>
+        <!-- write: gateway -> clamp -> plc -->
+        <path id="f-gw-clamp" class="flow c-write" data-flow="write" d="M478,379 L478,475 L125,475 L125,499" marker-end="url(#aw)"/>
+        <path id="f-clamp-plc" class="flow c-write" data-flow="write" d="M210,538 L230,538" marker-end="url(#aw)"/>
+        <!-- scada <-> plc internal read -->
+        <path id="f-scada-plc" class="flow c-read" data-flow="read" d="M400,538 L382,538"/>
+        <!-- one-way historian feed OT -> historian -->
+        <path id="f-hist-feed" class="flow c-read" data-flow="read" d="M560,499 L560,470 L770,470 L770,348" marker-end="url(#ac)"/>
+        <!-- BLOCKED: agent direct to OT -->
+        <path id="f-blocked-ot" class="flow c-blocked" data-flow="blocked" d="M70,127 L26,150 L26,560 L210,560"/>
+        <!-- BLOCKED: anything to SIS -->
+        <path id="f-blocked-sis" class="flow c-blocked" data-flow="blocked" d="M580,560 L654,560"/>
+
+        <!-- ===== ZONE A: IT / CLOUD ===== -->
+        <rect class="zone" x="10" y="10" width="980" height="205" rx="10"/>
+        <text class="ztitle" x="26" y="36">IT / 企业网 · 云 — Purdue L4–L5</text>
+        <g class="node" id="node-claude" tabindex="0" role="button" aria-label="Claude Code"><rect class="nrect" x="36" y="50" width="178" height="78" rx="8"/><text class="ntitle" x="52" y="80">Claude Code</text><text class="nsub" x="52" y="100">受控权限 · 钩子</text><text class="nsub" x="52" y="117">单次任务 · 临时</text></g>
+        <g class="node" id="node-opencode" tabindex="0" role="button" aria-label="OpenCode"><rect class="nrect" x="244" y="50" width="178" height="78" rx="8"/><text class="ntitle" x="260" y="80">OpenCode</text><text class="nsub" x="260" y="100">只读 / 规划</text><text class="nsub" x="260" y="117">分析 · 不写产线</text></g>
+        <g class="node" id="node-openclaw" tabindex="0" role="button" aria-label="OpenClaw"><rect class="nrect" x="452" y="50" width="196" height="78" rx="8"/><text class="ntitle" x="468" y="80">OpenClaw</text><text class="nsub" x="468" y="100">强隔离 · 仅 IT</text><text class="nsub" x="468" y="117" fill="#ef8784">攻击面大</text></g>
+        <g class="node" id="node-identity" tabindex="0" role="button" aria-label="身份与密钥"><rect class="nrect" x="690" y="50" width="274" height="78" rx="8"/><text class="ntitle" x="706" y="80">身份 / 密钥</text><text class="nsub" x="706" y="100">OIDC · Vault · mTLS</text><text class="nsub" x="706" y="117">短时凭据 · 可吊销</text></g>
+        <g class="node" id="node-egress" tabindex="0" role="button" aria-label="出站白名单网关"><rect class="nrect egress" x="402" y="150" width="196" height="51" rx="8"/><text class="ntitle" x="418" y="176" fill="#cfe9ee">出站白名单网关</text><text class="nsub" x="418" y="193">默认拒绝 · 仅 → PEP</text></g>
+
+        <!-- conduit A/B -->
+        <rect x="10" y="219" width="980" height="16" rx="3" fill="url(#hz)"/>
+        <text x="500" y="231" text-anchor="middle" font-size="9.5" fill="#0d1117" font-family="'Saira Semi Condensed',sans-serif" font-weight="600" letter-spacing="1">信任边界 · 管道 / CONDUIT</text>
+
+        <!-- ===== ZONE B: DMZ ===== -->
+        <rect class="zone" x="10" y="239" width="980" height="196" rx="10"/>
+        <text class="ztitle" x="26" y="265">工业 DMZ — Purdue L3.5 · 中介与控制</text>
+        <g class="node gw-node" id="node-gateway" tabindex="0" role="button" aria-label="MCP 中介网关"><rect class="nrect gw" x="392" y="280" width="216" height="98" rx="8"/><text class="ntitle" x="410" y="312" fill="#cfe9ee">MCP 中介网关 · PEP</text><text class="nsub" x="410" y="333">受限安全工具 · 服务端限幅</text><text class="nsub" x="410" y="351">每次调用策略评估 + 审计</text><text class="nsmall" x="410" y="369" fill="#cfe9ee">无 raw shell · 写入两步走</text></g>
+        <g class="node" id="node-opa" tabindex="0" role="button" aria-label="OPA 策略引擎"><rect class="nrect" x="64" y="288" width="158" height="66" rx="8"/><text class="ntitle" x="80" y="316">OPA 策略引擎</text><text class="nsub" x="80" y="337">每次调用判定</text></g>
+        <g class="node" id="node-human" tabindex="0" role="button" aria-label="工程师 / 人工审批"><rect class="nrect" x="64" y="366" width="158" height="54" rx="8"/><text class="ntitle" x="80" y="392">工程师 / 审批</text><text class="nsub" x="80" y="410">带外 · 双人复核</text></g>
+        <g class="node" id="node-historian" tabindex="0" role="button" aria-label="历史只读副本"><rect class="nrect" x="690" y="282" width="158" height="66" rx="8"/><text class="ntitle" x="706" y="310">历史只读副本</text><text class="nsub" x="706" y="331">单向馈入 · 读为主</text></g>
+        <g class="node" id="node-audit" tabindex="0" role="button" aria-label="审计 / SIEM"><rect class="nrect" x="690" y="366" width="158" height="54" rx="8"/><text class="ntitle" x="706" y="392">审计 / SIEM</text><text class="nsub" x="706" y="410">不可篡改 · 哈希链</text></g>
+
+        <!-- conduit B/C -->
+        <rect x="10" y="439" width="980" height="16" rx="3" fill="url(#hz)"/>
+        <text x="500" y="451" text-anchor="middle" font-size="9.5" fill="#0d1117" font-family="'Saira Semi Condensed',sans-serif" font-weight="600" letter-spacing="1">信任边界 · 管道 / CONDUIT</text>
+
+        <!-- ===== ZONE C: OT ===== -->
+        <rect class="zone ot" x="10" y="459" width="980" height="210" rx="10"/>
+        <text class="ztitle" x="26" y="485">OT / 生产网 — Purdue L0–L3 · 物理</text>
+        <g class="node" id="node-clamp" tabindex="0" role="button" aria-label="受控写入 / 限幅器"><rect class="nrect clamp" x="40" y="500" width="170" height="76" rx="8"/><text class="ntitle" x="56" y="530" fill="#f1c477">受控写入 / 限幅</text><text class="nsub" x="56" y="550">配方 · 设定值</text><text class="nsub" x="56" y="567">服务端钳制范围</text></g>
+        <g class="node" id="node-plc" tabindex="0" role="button" aria-label="PLC"><rect class="nrect" x="230" y="500" width="150" height="76" rx="8"/><text class="ntitle" x="246" y="530">PLC</text><text class="nsub" x="246" y="550">控制逻辑</text><text class="nsub" x="246" y="567">传感 / 执行</text></g>
+        <g class="node" id="node-scada" tabindex="0" role="button" aria-label="SCADA / MES"><rect class="nrect" x="400" y="500" width="180" height="76" rx="8"/><text class="ntitle" x="416" y="530">SCADA / MES</text><text class="nsub" x="416" y="550">监控 · 调度</text><text class="nsub" x="416" y="567">读为主</text></g>
+
+        <!-- air gap -->
+        <line class="gap-line" x1="630" y1="474" x2="630" y2="656"/>
+        <text x="630" y="492" text-anchor="middle" class="flabel" font-size="9.5">硬接线隔离</text>
+        <text x="630" y="504" text-anchor="middle" class="flabel" font-size="9.5">air-gap</text>
+
+        <!-- SIS independent -->
+        <g class="node sis-node" id="node-sis" tabindex="0" role="button" aria-label="安全仪表系统 SIS"><rect class="nrect sis" x="660" y="500" width="320" height="140" rx="8"/><text class="ntitle" x="678" y="532" fill="#7ee08a">安全仪表系统 · SIS</text><text class="nsub" x="678" y="554">急停 E-Stop · 联锁 · SIL 等级</text><text class="nsub" x="678" y="574">硬接线 · 物理独立</text><text class="nsmall" x="678" y="600">不接入 / 不依赖 / 不可被 Agent 旁路</text></g>
+
+        <!-- blocked markers -->
+        <circle class="xcirc" cx="26" cy="360" r="14"/><text class="xmark" x="26" y="366" text-anchor="middle">✕</text>
+        <text class="flabel r" x="46" y="356" font-size="10">直连 OT</text><text class="flabel r" x="46" y="368" font-size="10">= 禁止</text>
+        <circle class="xcirc" cx="617" cy="560" r="12"/><text class="xmark" x="617" y="565" text-anchor="middle" font-size="13">✕</text>
+        <text class="flabel r" x="600" y="544" text-anchor="middle" font-size="10">不可达</text>
+
+        <!-- flow labels -->
+        <text class="flabel w" x="300" y="468">授权后写</text>
+        <text class="flabel" x="640" y="305">只读</text>
+        <text class="flabel w" x="300" y="382">审批</text>
+
+        <!-- packet -->
+        <circle class="packet" id="packet" r="8" cx="0" cy="0"/>
+      </svg>
+    </div>
+
+    <!-- detail panel -->
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <!-- lifecycle player -->
+  <div class="player">
+    <div class="ph">
+      <div class="pt">一次设定值写入的完整链路 <span class="tag" id="stepTag">未开始</span></div>
+      <div class="pbtns">
+        <button class="pbtn" id="prevBtn">‹ 上一步</button>
+        <button class="pbtn play" id="playBtn">▶ 播放</button>
+        <button class="pbtn" id="nextBtn">下一步 ›</button>
+        <button class="pbtn" id="resetBtn">重置</button>
+      </div>
+    </div>
+    <div class="rail" id="rail"></div>
+    <div class="rnums" id="rnums"></div>
+  </div>
+
+  <!-- layers bar -->
+  <div class="lbar">
+    <div class="lh">纵深防御七层 — 点击查看每层落在架构的哪些组件</div>
+    <div class="lchips" id="lchips"></div>
+  </div>
+
+  <!-- reference: action matrix -->
+  <section class="ref-sec">
+    <p class="ref-tag">动作授权矩阵 · Action Authority Matrix <span class="rule"></span></p>
+    <h2>用信号灯把每类动作的权限钉死</h2>
+    <div class="tablecard">
+      <table>
+        <thead><tr><th style="width:30%">动作类别</th><th style="width:22%">授权级别</th><th>强制控制</th></tr></thead>
+        <tbody>
+          <tr><td><strong>只读查询 / 分析</strong></td><td><span class="lamp go">自动放行</span></td><td>限流 + 审计；只读副本，不触实时控制网</td></tr>
+          <tr><td><strong>非生产写入</strong>（dev/staging）</td><td><span class="lamp go">自动放行</span></td><td>仅隔离环境；无 prod 凭据</td></tr>
+          <tr><td><strong>生产配置写入</strong></td><td><span class="lamp warn">需审批</span></td><td>HITL 单人复核 + 服务端限幅 + 可回滚</td></tr>
+          <tr><td><strong>工艺参数 / 配方下发</strong></td><td><span class="lamp stop">双人复核</span></td><td>双人 + MOC + 硬限幅 + 带外确认</td></tr>
+          <tr><td><strong>设备启停 / 物理控制</strong></td><td><span class="lamp stop">仅限人工</span></td><td>Agent 无路径；仅人工经 HMI</td></tr>
+          <tr><td><strong>安全功能 / 联锁 / 急停</strong></td><td><span class="lamp stop">禁止</span></td><td>SIS 物理独立；Agent 不可达、不可旁路</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">
+      <div class="nh">○ 工具选型一句话</div>
+      <p>分析 / 评审优先 <strong>OpenCode 只读 Agent</strong>；有监督的工程执行用 <strong>Claude Code + 钩子</strong>；<strong>OpenClaw</strong> 如确需则当"高危便利工具"隔离在 IT 侧。无论用哪个，对产线的访问统一收敛到一个你自己掌控、只暴露安全工具的 <code class="inl">MCP 中介网关</code>。</p>
+    </div>
+  </section>
+
+  <footer>
+    <p class="ft">Agent–OT 安全架构 · 交互式参考</p>
+    <p>本页为面向产线 AI Agent 部署的安全架构交互浏览，是同名规范文档的姊妹页，需结合现场拓扑、协议、风险评估与各标准正式条款落地，并经 OT 安全与功能安全评审。文中数据用于风险论证（arXiv 2603.10387 等），不构成对任何第三方产品的法律或安全结论。</p>
+  </footer>
+</div>
+
+<div id="artifacts" hidden aria-hidden="true">
+<script type="text/plain" id="a-cc-settings" data-lang="json" data-fn="~/.claude/settings.json">
+// 全局基线：禁止触碰 OT、禁止任意出站、写入限定工作区
+{
+  "permissions": {
+    "defaultMode": "default",
+    "deny": [
+      "Bash(rm -rf:*)", "Bash(curl:*)", "Bash(wget:*)",
+      "Bash(ssh:*)", "Bash(scp:*)", "Bash(nc:*)",
+      "Bash(modpoll:*)", "Bash(mosquitto_pub:*)",
+      "Bash(*:502)", "Bash(*:102)", "Bash(*:4840)",
+      "WebFetch", "WebSearch",
+      "Write(/etc/**)", "Write(/var/**)", "Write(~/.ssh/**)",
+      "Read(./.env)", "Read(**/secrets/**)"
+    ],
+    "allow": [
+      "Read(./src/**)", "Edit(./src/**)",
+      "Bash(npm run test:*)", "Bash(git status)", "Bash(git diff:*)",
+      "mcp__line_gateway__*"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash|Write|Edit",
+        "hooks": [ { "type": "command", "command": "$HOME/.claude/hooks/ot-guard.sh" } ] }
+    ]
+  },
+  "enableAllProjectMcpServers": false
+}
+</script>
+<script type="text/plain" id="a-cc-hook" data-lang="bash" data-fn="~/.claude/hooks/ot-guard.sh">
+#!/usr/bin/env bash
+# Claude Code 通过 stdin 传入 JSON；输出 decision=block 即拦截该工具调用
+set -euo pipefail
+INPUT="$(cat)"
+CMD="$(echo "$INPUT" | jq -r '.tool_input.command // .tool_input.file_path // ""')"
+
+# OT 网段 / 主机 / 危险动词黑名单（按现场替换）
+DENY='10\.20\.|plc[0-9]|scada|opcua|modbus|s7comm|/etc/|--force|sudo'
+
+if echo "$CMD" | grep -Eiq "$DENY"; then
+  logger -t agent-audit "BLOCKED tool call: ${CMD:0:200}"
+  echo '{"decision":"block","reason":"涉及 OT 目标或危险操作，按安全基线拦截。请改用经授权的 MCP 中介网关。"}'
+  exit 0
+fi
+echo '{"decision":"approve"}'
+</script>
+<script type="text/plain" id="a-oc" data-lang="json" data-fn="opencode.json">
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "read": "allow", "grep": "allow", "glob": "allow", "list": "allow",
+    "edit": "deny", "bash": "ask", "task": "deny", "external_directory": "deny"
+  },
+  "agent": {
+    "line-readonly": {
+      "description": "产线只读分析；不得写入或执行系统命令",
+      "permission": { "bash": "deny", "edit": "deny", "read": "allow", "grep": "allow" }
+    }
+  }
+}
+</script>
+<script type="text/plain" id="a-claw" data-lang="json5" data-fn="~/.openclaw/openclaw.json">
+{
+  agents: {
+    defaults: { model: { primary: "anthropic/claude-opus-4-8" } },
+    list: [{
+      id: "line-readonly-researcher",
+      // 闸 1：Agent 级工具权限——只给读与检索
+      tools: { allow: ["read", "web_search"], deny: ["write", "edit", "exec"] }
+    }]
+  },
+  tools: {
+    // 闸 2：沙箱级工具过滤——即使 Agent 申请也要这里再放行
+    sandbox: { tools: { allow: ["read", "web_search"] } }
+  },
+  sandbox: {
+    // 闸 3：容器网络默认完全断网
+    docker: { network: "none", readOnly: true, capDrop: ["ALL"] }
+  },
+  channels: {
+    // 锁死入口：仅白名单来源，群里必须 @ 才响应
+    slack: { allowFrom: ["U0XXXXXX"], groups: { "*": { requireMention: true } } }
+  },
+  env: { ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}" },
+  autoUpdate: false
+}
+</script>
+<script type="text/plain" id="a-egress-netpol" data-lang="yaml" data-fn="run-agent.sh + netpol.yaml">
+# Docker：非 root、只读 fs、丢能力、断网、限资源、用后即焚
+docker run --rm \
+  --user 65534:65534 --read-only --tmpfs /tmp \
+  --cap-drop=ALL --security-opt no-new-privileges \
+  --network none --pids-limit 256 --memory 2g --cpus 1.5 \
+  --security-opt seccomp=./seccomp-strict.json \
+  agent-runtime:pinned-sha256
+
+# K8s NetworkPolicy：出站默认拒绝，只放行到中介网关
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: agent-egress-lockdown }
+spec:
+  podSelector: { matchLabels: { app: agent-runtime } }
+  policyTypes: ["Egress"]
+  egress:
+    - to: [ { podSelector: { matchLabels: { app: line-gateway } } } ]
+      ports: [ { protocol: TCP, port: 8443 } ]   # 仅此一条出口
+</script>
+<script type="text/plain" id="a-nft" data-lang="nftables" data-fn="/etc/nftables.conf · DMZ 边界">
+# 区域子网（按现场替换）
+define AGENT_ZONE = 10.10.40.0/24    # IT/云：Agent 运行时
+define DMZ_GW     = 10.20.10.5       # DMZ：MCP 中介网关
+define OT_CTRL    = 10.30.0.0/24     # OT：SCADA / PLC 控制网
+define OT_HIST    = 10.30.9.10       # OT：历史库（只读副本来源）
+define SIS_NET    = 10.40.0.0/24     # 安全仪表系统：永不可达
+
+table inet conduits {
+  chain forward {
+    type filter hook forward priority 0; policy drop;   # 默认全拒
+    ct state established,related accept
+
+    # 唯一北向应用路径：Agent → 网关:8443（mTLS）
+    ip saddr $AGENT_ZONE ip daddr $DMZ_GW tcp dport 8443 accept
+
+    # 受控南向：只有网关能说 OT 协议、且仅限白名单端口；Agent 永不发起
+    ip saddr $DMZ_GW ip daddr $OT_CTRL tcp dport { 502, 102, 4840, 44818 } accept
+    ip saddr $DMZ_GW ip daddr $OT_HIST tcp dport 4840 accept
+
+    # 红线 1：Agent 直连 OT = 拒绝并告警
+    ip saddr $AGENT_ZONE ip daddr $OT_CTRL log prefix "DENY agent->OT " drop
+    # 红线 2：任何来源到 SIS = 拒绝并告警
+    ip daddr $SIS_NET log prefix "DENY any->SIS " drop
+  }
+}
+</script>
+<script type="text/plain" id="a-ot-ports" data-lang="text" data-fn="OT 协议端口 · 从 Agent 区一律拒绝">
+# 这些端口从 Agent 区到 OT 区必须全部拒绝；只有 DMZ 网关可在受控前提下使用
+Modbus / TCP        502/tcp
+S7comm（西门子 S7）  102/tcp
+OPC UA              4840/tcp
+EtherNet/IP（CIP）   44818/tcp · 2222/udp
+PROFINET            34962-34964
+DNP3                20000/tcp
+IEC 60870-5-104     2404/tcp
+FINS（欧姆龙）        9600/tcp · udp
+BACnet/IP           47808/udp
+MQTT（IIoT 网关）     1883 · 8883/tcp（8883 为 TLS）
+</script>
+<script type="text/plain" id="a-gw-server" data-lang="python" data-fn="line_gateway/server.py">
+# 产线侧唯一入口：不暴露 raw shell，只给少数有类型/有边界的工具
+from mcp.server.fastmcp import FastMCP
+from .policy import evaluate          # 调 OPA
+from .audit import record             # 写不可篡改审计
+from .ot import read_tag, stage_setpoint
+
+mcp = FastMCP("line_gateway")
+
+@mcp.tool()
+def get_oee(line_id: str) -> dict:
+    """只读：从历史库只读副本取 OEE。"""
+    record(action="read", kind="get_oee", target=line_id)
+    return read_tag(line_id, "oee")   # 只读副本，不触实时控制网
+
+@mcp.tool()
+def propose_setpoint(line_id: str, tag: str, value: float, reason: str) -> dict:
+    """写入：永不立即生效，返回待人工授权的工单。"""
+    lo, hi = limits_for(line_id, tag)
+    if not (lo <= value <= hi):       # 服务端硬限幅，越界直接拒绝
+        return {"status": "rejected", "reason": f"超出安全范围 [{lo},{hi}]"}
+
+    decision = evaluate(action={"tier":"write","kind":"recipe_setpoint",
+                                "value":value}, target={"min":lo,"max":hi})
+    record(action="write_request", kind=tag, target=line_id,
+           value=value, reason=reason, decision=decision)
+
+    if decision.require_approval:     # 进审批队列，需第二步带凭据的确认调用
+        ticket = stage_setpoint(line_id, tag, value, reason)
+        return {"status": "pending_approval", "ticket": ticket}
+    # 注意：没有任何 physical_control / safety 工具被暴露
+</script>
+<script type="text/plain" id="a-gw-confirm" data-lang="python" data-fn="line_gateway/confirm.py">
+# propose_setpoint 只是“提议”；真正下发要带人工审批令牌再调一次
+import functools, yaml
+
+@functools.lru_cache
+def _limits():
+    return yaml.safe_load(open("/etc/line/safety_limits.yaml"))
+
+def limits_for(line_id: str, tag: str) -> tuple[float, float]:
+    lim = _limits()[line_id][tag]        # 配置缺失 = 未授权 → 抛错拒绝
+    return lim["min"], lim["max"]
+
+@mcp.tool()
+def confirm_setpoint(ticket: str, approval_token: str) -> dict:
+    """两步写入的第二步：校验审批令牌后才落到 PLC。"""
+    wr   = load_ticket(ticket)                    # 取回提议（值已在第一步限幅）
+    appr = verify_approval(approval_token, wr)    # 验签名 / 时效 / 审批人角色 / 双人
+    if not appr.ok:
+        record(action="blocked", target=wr.target, outcome="blocked", reason=appr.why)
+        return {"status": "rejected", "reason": appr.why}
+
+    decision = evaluate(build_input(wr, appr))    # 带 approval 再评估一次
+    if not decision.allow:
+        return {"status": "rejected", "reason": decision.deny_reason}
+
+    write_tag(wr.line_id, wr.tag, wr.value)       # 经 OPC UA 写入受控写区
+    readback = read_tag(wr.line_id, wr.tag)       # 读回核验
+    ok = abs(readback - wr.value) <= wr.tol
+    record(action="write_commit", target=wr.target, value=wr.value,
+           approver=appr.approvers, outcome="ok" if ok else "verify_failed")
+    return {"status": "committed" if ok else "verify_failed", "readback": readback}
+</script>
+<script type="text/plain" id="a-safety-limits" data-lang="yaml" data-fn="/etc/line/safety_limits.yaml · 变更需双签 + MOC">
+# 限值是受版本控制的配置，不是硬编码、更不由 Agent 决定
+L3:
+  zone2.temp_sp: { min: 820, max: 860, tol: 1.5, unit: "°C" }
+  line.speed_sp: { min: 0,   max: 12,  tol: 0.2, unit: "m/min" }
+</script>
+<script type="text/plain" id="a-rego" data-lang="rego" data-fn="policy/agent_authz.rego">
+package agent.authz
+import rego.v1
+
+default allow := false
+default require_approval := false
+
+# 只读 + 命中只读副本：自动放行
+allow if {
+  input.action.tier == "read"
+  input.target.zone == "dmz_readonly"
+}
+
+# 生产写入：必须有有效审批 + 合规审批人 + 目标在受控写区 + 在维护窗口
+allow if {
+  input.action.tier == "write"
+  input.target.zone == "ot_controlled_write"
+  input.approval.valid == true
+  input.approval.approver_role in {"line_engineer", "process_owner"}
+  input.context.in_maintenance_window == true
+}
+
+# 配方/工艺参数：要求双人 + 设定值在硬限幅内
+allow if {
+  input.action.tier == "write"
+  input.action.kind == "recipe_setpoint"
+  count(input.approval.approvers) >= 2
+  input.action.value >= input.target.min
+  input.action.value <= input.target.max
+}
+
+require_approval if input.action.tier == "write"
+
+# 物理控制 / 安全功能：任何情况下都拒绝
+deny_reason := "physical control and safety functions are never agent-authorized" if {
+  input.action.tier in {"physical_control", "safety"}
+}
+</script>
+<script type="text/plain" id="a-opa-io" data-lang="jsonc" data-fn="PEP ↔ OPA: input / decision">
+// 每次工具调用，网关构造这份 input 交给 Rego 评估
+{
+  "subject":  { "agent_id": "line-readonly-researcher",
+                "identity": "spiffe://factory/agent/analyst", "env": "prod" },
+  "action":   { "tier": "write", "kind": "recipe_setpoint",
+                "tool": "propose_setpoint", "value": 842 },
+  "target":   { "line_id": "L3", "tag": "zone2.temp_sp",
+                "zone": "ot_controlled_write", "min": 820, "max": 860 },
+  "approval": { "valid": true, "approvers": ["eng.li", "eng.wang"],
+                "approver_role": "process_owner", "token_exp": "2026-06-27T12:30:00Z" },
+  "context":  { "in_maintenance_window": true, "request_id": "req-3f9a", "src_ip": "10.10.40.7" }
+}
+// 返回：是否放行、是否仍需审批、拒绝原因
+{ "allow": true, "require_approval": true, "deny_reason": null }
+</script>
+<script type="text/plain" id="a-audit" data-lang="jsonc" data-fn="审计事件（追加写 + 哈希链 / WORM）">
+{
+  "ts": "2026-06-27T11:58:03.142Z",
+  "request_id": "req-3f9a",
+  "agent_id": "line-readonly-researcher",
+  "identity": "spiffe://factory/agent/analyst",
+  "action": "write_request",          // read | write_request | write_commit | blocked
+  "tool": "propose_setpoint",
+  "target": { "line_id": "L3", "tag": "zone2.temp_sp" },
+  "value": 842, "clamp": [820, 860],
+  "decision": { "allow": false, "require_approval": true },
+  "approver": null,
+  "outcome": "pending_approval",      // ok | rejected | pending_approval | blocked
+  "src_ip": "10.10.40.7",
+  "prev_hash": "9f2c…", "hash": "a17b…"   // 哈希链：任何篡改都会断链
+}
+</script>
+<script type="text/plain" id="a-sigma" data-lang="yaml" data-fn="detections/agent-ot.sigma.yml">
+# 检测 1：Agent 区试图触达任何 OT 协议端口（防火墙 / NDR 日志）
+title: Agent zone reaching OT protocol port
+logsource: { category: firewall }
+detection:
+  sel:
+    src_zone: agent
+    dst_port: [502, 102, 4840, 44818, 20000, 2404]
+  condition: sel
+level: high
+---
+# 检测 2：5 分钟内某 Agent 大量写请求被限幅 / 策略拒绝
+title: Burst of rejected writes from one agent
+logsource: { product: line_gateway }
+detection:
+  sel: { outcome: rejected }
+  timeframe: 5m
+  condition: sel | count() by agent_id > 10
+level: high
+</script>
+<script type="text/plain" id="a-breaker" data-lang="yaml" data-fn="line_gateway/circuit_breaker.yaml">
+# 命中即自动降级 / 隔离；可被全局急停覆盖
+breakers:
+  write_rate:        { window: 1m,  max_writes: 6,   on_trip: pause_writes }
+  reject_rate:       { window: 5m,  max_rejects: 10, on_trip: quarantine_agent }
+  readback_mismatch: { window: 10m, max: 1,          on_trip: pause_writes_and_page }
+  novel_target:      { rule: "tag 不在最近 30 天白名单", on_trip: require_dual_control }
+
+kill_switch:                           # 全局软急停：立刻停掉所有 Agent 的写 / 控制
+  scope:   all_agents
+  effect:  deny_all_write_and_control  # 只读可保留，便于排查
+  trigger: [manual_button, siem_high_alert, sis_trip_signal]
+</script>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var svg = document.querySelector('#diagram svg');
+  var panel = document.getElementById('panel');
+  var packet = document.getElementById('packet');
+
+  /* ---------- data ---------- */
+  var LAYER_META = {
+    L1:{name:'区域与管道隔离',en:'Zoning & Conduits'},
+    L2:{name:'身份与最小权限',en:'Identity & Least Privilege'},
+    L3:{name:'运行时沙箱',en:'Runtime Sandboxing'},
+    L4:{name:'工具与能力治理',en:'Tool Governance'},
+    L5:{name:'人在回路与授权门',en:'Human-in-the-Loop'},
+    L6:{name:'策略引擎与护栏',en:'Policy & Guardrails'},
+    L7:{name:'可观测 · 审计 · 熔断',en:'Observability & Audit'}
+  };
+  var LAYER_DESC = {
+    L1:'按 Purdue 模型分区，Agent 控制平面只在 IT/云，与 OT 之间只有工业 DMZ 一条受控管道；历史数据走单向馈入。',
+    L2:'每个 Agent 一个独立服务身份，使用短时凭据（OIDC/Vault），组件间 mTLS；绝不持有长期 OT 凭据。',
+    L3:'容器或 microVM，非 root、只读根文件系统、丢弃能力、断网、用后即焚。沙箱只是减速带，真正边界在 L1/L6。',
+    L4:'每个 Agent 一份工具白名单，默认拒绝对 OT 的写入；用各工具权限系统 + 钩子双重把关；禁止任何"绕过权限"模式。',
+    L5:'按风险分级审批：只读自动、生产写入需人工、配方双人；每次授权带身份、理由、时效并做带外确认。',
+    L6:'中心化 PEP 对每次调用做策略评估；外部内容默认不可信；服务端对设定值硬限幅，越界一律拒绝。',
+    L7:'对每个提示/调用/授权/结果做不可篡改审计，接入 SIEM 与 OT-IDS；速率/行为熔断、全局软急停、安全状态回滚。'
+  };
+  var LAYER_NODES = {
+    L1:['node-egress','node-historian'],
+    L2:['node-identity','node-claude','node-opencode','node-openclaw'],
+    L3:['node-claude','node-opencode','node-openclaw'],
+    L4:['node-claude','node-opencode','node-openclaw','node-gateway'],
+    L5:['node-human'],
+    L6:['node-gateway','node-opa','node-clamp'],
+    L7:['node-gateway','node-audit']
+  };
+
+  var NODES = {
+    'node-claude':{e:'Claude Code',t:'Claude Code',r:'单次、临时、可脚本化的工程任务执行器；权限模型成熟（allow/deny + Pre/PostToolUse 钩子 + MCP）。适合有监督、范围明确的任务。',
+      c:['默认拒绝 + 显式白名单','PreToolUse 钩子拦截 OT 目标与危险命令','对接产线只走经审计的 MCP 网关，不给原生 shell'],x:['非授权执行','间接提示注入'],l:['L2','L3','L4'],ref:'§6.1 / 6.2'},
+    'node-opencode':{e:'OpenCode',t:'OpenCode',r:'基于配置的权限系统，每个工具可设 allow/ask/deny，Agent 级权限优先级最高；预置只读 Plan/Review Agent，最适合产线侧只读分析与代码评审。',
+      c:['产线分析一律用只读 Agent：read/grep/glob 放行','edit/bash/task 拒绝；需执行时 bash 设为 ask','Build 型全权 Agent 只在隔离 dev 用'],x:['非授权执行'],l:['L2','L3','L4'],ref:'§6.4'},
+    'node-openclaw':{e:'OpenClaw',t:'OpenClaw',r:'强大的常驻网关：多通道、记忆持久化、可编排子 Agent——但也是三者中最需警惕的（常驻、联网、能力面广）。安全研究将沙箱逃逸列为其最严重问题（防御率约 17%），并曾披露未授权 RCE。',
+      c:['绝不暴露到不可信网络，绝不在 OT 内运行','三道权限闸全部收紧 + 容器 network:none','固定版本、及时打补丁；锁定来源与 @ 提及'],x:['沙箱逃逸 → RCE','供应链 / 技能投毒','多通道注入'],l:['L2','L3','L4'],ref:'§5 / 6.3'},
+    'node-identity':{e:'Identity & Secrets',t:'身份 / 密钥',r:'为每个 Agent 签发独立服务身份与短时凭据，组件间 mTLS。绝不下发长期 OT 凭据；权限按需授予、可随时吊销、按环境隔离。',
+      c:['OIDC / Vault 动态签发短时令牌','mTLS 双向认证','按 dev/staging/prod 隔离身份与权限'],x:['凭据窃取','权限提升'],l:['L2'],ref:'§3 · L2'},
+    'node-egress':{e:'Egress Allowlist',t:'出站白名单网关',r:'Agent 区的出站默认全部拒绝，只放行到模型 API 与产线 PEP。即使运行时被攻破，也无法向任意外部地址外联或扫描。',
+      c:['出站 default-deny','仅放行 → 模型 API + MCP 网关','配合 K8s NetworkPolicy / nftables'],x:['数据外泄','横向移动'],l:['L1'],ref:'§2.1 / 6.7'},
+    'node-gateway':{e:'Mediation Gateway · PEP',t:'MCP 中介网关',r:'产线侧唯一入口，也是整套架构的"细腰"。不暴露 raw shell，只导出少数有类型、有边界的安全工具；对每次调用做策略评估、审计，对写入做服务端硬限幅与两步授权。',
+      c:['只暴露受限/有类型的安全工具','服务端硬限幅，越界直接拒绝','写入两步走（提议 → 带凭据确认）','每次调用：策略评估 + 不可篡改审计','急停/启停类工具根本不存在于接口中'],x:['非授权执行','过度代理','注入触发的写/控制','拒绝服务'],l:['L4','L6','L7'],ref:'§6.6 / 6.10'},
+    'node-opa':{e:'Policy Engine (OPA)',t:'OPA 策略引擎',r:'策略即代码。对每次工具调用判定：谁、做什么、在哪个区、何时、影响半径多大。只读自动放行；写入需有效审批；配方要求双人且设定值在硬限幅内。',
+      c:['default allow = false','写入需合规审批人 + 维护窗口','配方需双人 + 设定值在限幅内','物理控制 / 安全功能永远拒绝'],x:['非授权执行','权限提升'],l:['L6'],ref:'§6.5 / 6.8'},
+    'node-human':{e:'Human-in-the-Loop',t:'工程师 / 人工审批',r:'风险动作的最终把关人。在审批界面核对值、理由、影响半径，用本人身份签发审批令牌；工艺参数要求两名授权人，并做带外确认。Agent 在这一步没有发言权。',
+      c:['带外确认（不在 Agent 通道内）','配方/参数双人复核','审批令牌带身份、理由、时效'],x:['注入触发的自动执行','过度代理'],l:['L5'],ref:'§4 · §6.10'},
+    'node-historian':{e:'Read-only Replica',t:'历史只读副本',r:'OT 数据通过单向馈入（优先 data diode）拉到 DMZ 的只读副本，Agent 的所有读取都打这里——不触及实时控制网，也无法反向写回 OT。',
+      c:['单向馈入 / data diode','只读，不可反向写','与实时控制网隔离'],x:['对 OT 的非预期写入','可用性 / 拒绝服务'],l:['L1'],ref:'§2.1 · §3 L1'},
+    'node-audit':{e:'Audit / SIEM',t:'审计 / SIEM',r:'对每个提示、工具调用、授权、结果做不可篡改、可溯源的记录（追加写 + 哈希链），接入 SIEM 与 OT-IDS 做异常检测；事故可完整复盘。',
+      c:['不可篡改：追加写 + 哈希链 / WORM','统一事件 schema，接 SIEM','Sigma 检测规则（直连 OT、限幅拒绝突增）'],x:['不可审计 / 抵赖'],l:['L7'],ref:'§6.9'},
+    'node-clamp':{e:'Controlled-Write / Clamp',t:'受控写入 / 限幅',r:'生产侧的受控写入点。所有设定值/配方在服务端被钳制在安全范围内，越界直接拒绝；写入后读回核验，确保物理世界与意图一致。',
+      c:['服务端钳制范围（不靠 Agent 自觉）','写入后读回核验','限值来自双签变更的配置'],x:['物理安全失效','对 OT 的非预期写入'],l:['L6'],ref:'§6.10 · safety_limits.yaml'},
+    'node-plc':{e:'PLC',t:'PLC',r:'执行控制逻辑、连接传感与执行器的现场控制器。Agent 永远不能直连 PLC；任何下发都经网关限幅与人工授权后，才由受控写入点落到这里。',
+      c:['不接受来自 Agent 区的直连','只接受经网关、经授权的受控写','遗留协议不耐扫描——前置防护'],x:['对 OT 的非预期写入','PLC 崩溃 / 拒绝服务'],l:[],ref:'§0 · §2.1'},
+    'node-scada':{e:'SCADA / MES',t:'SCADA / MES',r:'监控与调度系统。其状态以只读为主供 Agent 分析（经只读副本），实时控制与调度仍由人与既有系统主导。',
+      c:['状态经只读副本供分析','实时控制不交给 Agent'],x:['数据泄露','可用性影响'],l:[],ref:'§0 · §3 L1'},
+    'node-sis':{e:'Safety Instrumented System',t:'安全仪表系统 · SIS',r:'产线的最后防线：急停、安全联锁、SIL 等级的安全功能。必须物理独立、硬接线，不接入任何 Agent、不依赖任何 Agent、也不可被任何 Agent 旁路或抑制。',
+      c:['硬接线 · 物理独立（air-gap）','不接入 / 不依赖任何 Agent','不可被 Agent 旁路或抑制','符合 IEC 61508 / 62061'],x:['物理安全失效（被设计为 Agent 永不可达）'],l:[],ref:'第一红线'},
+    'blk-ot':{e:'Blocked Path',t:'直连 OT = 禁止',r:'从 Agent 区到 OT 控制网没有任何直连路由。OT 协议大多无认证、不耐扫描，一旦 Agent 能直接触达就等于把产线裸露给它——因此这条路在防火墙层面被拒绝并告警。',
+      c:['nftables：agent→OT 一律 drop + log','所有 OT 协议端口对 Agent 区关闭','只有 DMZ 网关能在受控前提下说 OT 协议'],x:['横向移动','非授权执行','物理安全失效'],l:['L1'],ref:'§2.1'},
+    'blk-sis':{e:'Blocked Path',t:'到 SIS = 不可达',r:'任何来源到 SIS 都被拒绝。安全功能与 AI 在物理与逻辑上都必须隔离——这是不可逾越的第一红线。',
+      c:['SIS 网段物理隔离 / air-gap','防火墙：任何 → SIS 一律 drop + log','软急停也不能顶替硬接线 E-Stop'],x:['物理安全失效（被设计为不可达）'],l:[],ref:'第一红线'}
+  };
+
+  /* component -> verbatim implementation artifacts (ids of hidden text/plain blocks) */
+  var ARTIFACTS = {
+    'node-claude':   ['a-cc-settings','a-cc-hook'],
+    'node-opencode': ['a-oc'],
+    'node-openclaw': ['a-claw'],
+    'node-egress':   ['a-egress-netpol','a-nft'],
+    'node-gateway':  ['a-gw-server','a-gw-confirm'],
+    'node-opa':      ['a-rego','a-opa-io'],
+    'node-human':    ['a-opa-io'],
+    'node-historian':['a-gw-server'],
+    'node-audit':    ['a-audit','a-sigma','a-breaker'],
+    'node-clamp':    ['a-safety-limits','a-gw-confirm'],
+    'node-plc':      ['a-nft','a-ot-ports'],
+    'node-scada':    ['a-ot-ports'],
+    'node-sis':      [],
+    'blk-ot':        ['a-nft','a-ot-ports'],
+    'blk-sis':       ['a-nft']
+  };
+
+  var STEPS = [
+    {t:'发起意图，只能调"安全工具"',tag:'L4 工具治理',k:'sch',
+      d:'Agent 没有 OT 协议能力，也没有 raw shell。它能做的只是调用网关暴露的受限工具，并带上值与理由。',
+      code:'# Agent → MCP 工具调用（不是直接打 PLC）\npropose_setpoint(line_id="L3", tag="zone2.temp_sp", value=842, reason="降耗试验")',
+      nodes:['node-claude'],flows:[],packet:'node-claude'},
+    {t:'出站锁死，只有网关:8443 可达',tag:'L1 区域 / 管道',k:'sch',
+      d:'容器网络默认拒绝。除到网关这条 mTLS 通道外，其余目标——尤其 OT 端口——全部丢弃；直连 OT 的路径在这一步被明确拒绝。',
+      code:'允许  10.10.40.7 → 网关:8443 (mTLS)\n丢弃  10.10.40.0/24 → OT:{502,102,4840,…}',
+      nodes:['node-egress'],flows:['f-claude-egress','f-opencode-egress','f-openclaw-egress','nb'],packet:'node-egress',blockEmph:true},
+    {t:'网关验明身份',tag:'L2 身份',k:'sch',
+      d:'校验 mTLS 客户端证书 + 短时 OIDC 令牌，映射到该 Agent 的服务身份与环境。无长期 OT 凭据，令牌随用随签、可吊销。',
+      code:'identity = spiffe://factory/agent/analyst\nenv = prod · token_exp = 12:30Z',
+      nodes:['node-gateway','node-identity'],flows:['nb'],packet:'node-gateway'},
+    {t:'服务端硬限幅：先按范围卡死',tag:'L6 护栏',k:'go',
+      d:'限值来自受版本控制、需双签变更的安全配置，不靠 Agent 自觉。842 落在 [820, 860] 内 → 通过；若是 900，当场拒绝，连策略都不必问。',
+      code:'limits_for("L3","zone2.temp_sp") → (820, 860)\n842 ∈ 范围 → 继续',
+      nodes:['node-gateway','node-clamp'],flows:[],packet:'node-gateway'},
+    {t:'策略引擎判定：写入需要审批',tag:'L6 策略',k:'warn',
+      d:'网关构造 input 交给 OPA。配方/工艺参数属"写"层级，策略返回 allow=false、require_approval=true——没人批，就不落地。',
+      code:'OPA ← {tier:"write", kind:"recipe_setpoint", value:842}\nOPA → {allow:false, require_approval:true}',
+      nodes:['node-opa','node-gateway'],flows:['f-gw-opa'],packet:'node-opa'},
+    {t:'挂起 + 留痕，返回工单（PLC 无变化）',tag:'L7 审计',k:'sch',
+      d:'生成审批工单，写一条不可篡改审计，把"待审批"回给 Agent。整个过程没有任何信号到达控制器。',
+      code:'→ {status:"pending_approval", ticket:"WR-2207"}\naudit: action = write_request',
+      nodes:['node-audit','node-gateway'],flows:['f-gw-audit'],packet:'node-audit'},
+    {t:'人工带外审批（配方需双人）',tag:'L5 人在回路',k:'warn',
+      d:'工程师在审批界面核对值、理由、影响半径，用本人身份签发审批令牌；工艺参数要求两名授权人。Agent 在这一步完全没有发言权。',
+      code:'approval_token = sign(WR-2207,\n  approvers=[eng.li, eng.wang], exp=12:30Z)',
+      nodes:['node-human'],flows:['f-human-gw'],packet:'node-human'},
+    {t:'第二步确认才真正下发，并读回核验',tag:'L6 + L7',k:'go',
+      d:'携带审批令牌再调一次 confirm_setpoint：带审批重评估 → 经 OPC UA 写入受控写区 → 读回在容差内 → 写最终审计。熔断器全程盯着速率与异常。',
+      code:'confirm_setpoint("WR-2207", token)\n→ write → readback 842.4 ∈ tol → {status:"committed"}',
+      nodes:['node-gateway','node-clamp','node-plc'],flows:['f-gw-clamp','f-clamp-plc'],packet:'node-plc'}
+  ];
+
+  /* ---------- helpers ---------- */
+  function allNodes(){ return Array.prototype.slice.call(svg.querySelectorAll('.node')); }
+  function allFlows(){ return Array.prototype.slice.call(svg.querySelectorAll('.flow')); }
+  var breachOn = false;
+
+  function clearAll(){
+    allNodes().forEach(function(n){ n.classList.remove('active','dim'); });
+    allFlows().forEach(function(f){ f.classList.remove('active','dim','blocked-emph'); });
+    packet.style.opacity = 0;
+    applyBreach();
+  }
+  function applyBreach(){
+    var agents = ['node-claude','node-opencode','node-openclaw'];
+    agents.forEach(function(id){
+      var el = document.getElementById(id);
+      if(el) el.classList.toggle('compromised', breachOn);
+    });
+    if(breachOn){
+      ['f-blocked-ot','f-blocked-sis'].forEach(function(id){
+        var f = document.getElementById(id); if(f) f.classList.add('blocked-emph');
+      });
+    }
+  }
+  function center(id){
+    var el = document.getElementById(id); if(!el) return null;
+    var b = el.getBBox(); return {x:b.x+b.width/2, y:b.y+b.height/2};
+  }
+  function movePacket(id){
+    var c = center(id); if(!c) return;
+    packet.setAttribute('transform','translate('+c.x+','+c.y+')');
+    packet.style.opacity = 1;
+  }
+
+  /* ---------- panel rendering ---------- */
+  function listHTML(label, items, stop){
+    if(!items || !items.length) return '';
+    var li = items.map(function(s){ return '<li>'+s+'</li>'; }).join('');
+    return '<div class="p-sec"><div class="p-sl">'+label+'</div><ul class="p-list'+(stop?' stop':'')+'">'+li+'</ul></div>';
+  }
+  function chipsHTML(layers){
+    if(!layers || !layers.length) return '<div class="p-sec"><div class="p-sl">所属防御层</div><span class="p-hint">不属于 Agent 防御层（独立 / OT 域）</span></div>';
+    var c = layers.map(function(L){ return '<span class="p-chip" data-layer="'+L+'">'+L+' · '+LAYER_META[L].name+'</span>'; }).join('');
+    return '<div class="p-sec"><div class="p-sl">所属防御层 — 点击高亮同层组件</div><div class="p-chips">'+c+'</div></div>';
+  }
+  function escapeText(s){ var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+  function artHTML(ids, nodeId){
+    if(!ids || !ids.length){
+      if(nodeId==='node-sis') return '<div class="p-sec"><div class="p-sl">具体实现</div><span class="p-hint">无配置代码——SIS 物理独立、硬接线，不接入任何软件控制，因此没有可被 Agent 触达的配置面。</span></div>';
+      return '';
+    }
+    var blocks = ids.map(function(aid){
+      var el = document.getElementById(aid); if(!el) return '';
+      var lang = el.getAttribute('data-lang')||'';
+      var fn = el.getAttribute('data-fn')||'';
+      var code = el.textContent.replace(/^\n+/,'').replace(/\s+$/,'');
+      return '<figure class="cb"><figcaption><span class="cb-l">'+escapeText(lang)+'</span>'+
+             '<span class="cb-f">'+escapeText(fn)+'</span>'+
+             '<button class="cb-copy" type="button">复制</button></figcaption>'+
+             '<pre>'+escapeText(code)+'</pre></figure>';
+    }).join('');
+    return '<div class="p-sec"><div class="p-sl">具体实现 — 点按钮复制</div>'+blocks+'</div>';
+  }
+
+  function showOverview(){
+    clearAll();
+    state = 'overview';
+    var breachNote = breachOn
+      ? '<div class="p-sec"><div class="p-sl stop">假设失陷 · 当前已开启</div><p class="p-role">即使三个 Agent 运行时全部被攻破（红色脉冲），攻击者能拿到的也只是网关暴露的少数受限工具：<strong>直连 OT 仍被防火墙拒绝、写入仍被服务端限幅、配方仍需人工双人</strong>，SIS 更是物理不可达。爆炸半径被收在 DMZ 之前。</p></div>'
+      : '';
+    panel.innerHTML =
+      '<div class="p-eyebrow">交互指南 · How to explore</div>'+
+      '<h3 class="p-title">从架构侧读懂这套防护</h3>'+
+      '<p class="p-role">这张图的全部价值在两条边界：Agent 到 OT <strong>没有任何直连路径</strong>，到 SIS 连尝试都被拒绝。点击任意组件看它的职责与控制。</p>'+
+      '<div class="p-sec"><div class="p-sl">三种交互方式</div><ul class="p-list">'+
+        '<li><strong>点组件</strong>：看它的角色、安全控制、应对的威胁与所属防御层。</li>'+
+        '<li><strong>切数据流</strong>：上方筛选器隔离读取 / 写入 / 被阻断的路径。</li>'+
+        '<li><strong>播放链路</strong>：跟着"一次写操作"看请求被逐层接住。</li>'+
+      '</ul></div>'+
+      breachNote+
+      '<div class="p-redlines">'+
+        '<div class="redcard"><div class="rh">▲ 第一红线</div><p>Agent 永不属于安全功能：E-Stop / 联锁 / SIS 物理独立、硬接线，不可被旁路。</p></div>'+
+        '<div class="redcard go"><div class="rh">● 第二红线</div><p>产线访问统一收敛到一个只暴露安全工具的 MCP 中介网关——没有 raw shell，写入服务端限幅 + 人工授权。</p></div>'+
+      '</div>';
+  }
+
+  function showNode(id){
+    var d = NODES[id]; if(!d) return;
+    clearAll();
+    state = 'node';
+    var el = document.getElementById(id);
+    allNodes().forEach(function(n){ if(n!==el) n.classList.add('dim'); });
+    if(el){ el.classList.remove('dim'); el.classList.add('active'); }
+    if(id==='blk-ot'){ var bo=document.getElementById('f-blocked-ot'); if(bo){ bo.classList.add('active'); } }
+    if(id==='blk-sis'){ var bs=document.getElementById('f-blocked-sis'); if(bs){ bs.classList.add('active'); } }
+    var kClass = (id==='node-sis')?'go':((id==='blk-ot'||id==='blk-sis')?'stop':'');
+    panel.innerHTML =
+      '<div class="p-eyebrow '+kClass+'">'+d.e+'</div>'+
+      '<h3 class="p-title">'+d.t+'</h3>'+
+      '<p class="p-role">'+d.r+'</p>'+
+      listHTML('安全控制', d.c)+
+      artHTML(ARTIFACTS[id], id)+
+      listHTML('应对威胁', d.x, true)+
+      chipsHTML(d.l)+
+      (d.ref?'<div class="p-ref">完整说明见规范文档 <b>'+d.ref+'</b></div>':'');
+    bindChipClicks();
+  }
+
+  function showLayer(L){
+    var meta = LAYER_META[L]; if(!meta) return;
+    clearAll();
+    state = 'layer';
+    var nodes = LAYER_NODES[L] || [];
+    allNodes().forEach(function(n){ n.classList.add('dim'); });
+    nodes.forEach(function(id){ var el=document.getElementById(id); if(el){ el.classList.remove('dim'); el.classList.add('active'); } });
+    var nodeNames = nodes.map(function(id){ return '<span class="p-chip" data-node="'+id+'">'+(NODES[id]?NODES[id].t:id)+'</span>'; }).join('');
+    panel.innerHTML =
+      '<div class="p-eyebrow">'+meta.en+' · 防御层 '+L+'</div>'+
+      '<h3 class="p-title">'+L+' · '+meta.name+'</h3>'+
+      '<p class="p-role">'+LAYER_DESC[L]+'</p>'+
+      '<div class="p-sec"><div class="p-sl">落在这些组件上 — 点击查看</div><div class="p-chips">'+(nodeNames||'<span class="p-hint">跨多个区域 / 管道</span>')+'</div></div>';
+    bindChipClicks();
+    setLayerPressed(L);
+  }
+
+  function showStep(i){
+    if(i<0) i=0; if(i>STEPS.length-1) i=STEPS.length-1;
+    cur = i;
+    var s = STEPS[i];
+    clearAll();
+    state = 'step';
+    s.nodes.forEach(function(id){ var el=document.getElementById(id); if(el) el.classList.add('active'); });
+    s.flows.forEach(function(fid){ var f=document.getElementById(fid); if(f) f.classList.add('active'); });
+    if(s.blockEmph){ var bo=document.getElementById('f-blocked-ot'); if(bo) bo.classList.add('blocked-emph'); }
+    movePacket(s.packet);
+    document.getElementById('stepTag').textContent = '第 '+(i+1)+' / '+STEPS.length+' 步';
+    panel.innerHTML =
+      '<div class="p-eyebrow '+s.k+'">链路 · 第 '+(i+1)+' 步 · '+s.tag+'</div>'+
+      '<h3 class="p-title">'+s.t+'</h3>'+
+      '<p class="p-role">'+s.d+'</p>'+
+      '<div class="p-sl" style="margin-top:14px">载荷 / 调用</div>'+
+      '<div class="p-code">'+escapeText(s.code)+'</div>';
+    renderRail();
+  }
+
+  /* ---------- filters ---------- */
+  function setFilter(type){
+    if(state==='step'){ /* leaving step view */ }
+    state = 'filter';
+    clearAll();
+    Array.prototype.slice.call(document.querySelectorAll('#filterSeg button')).forEach(function(b){
+      b.setAttribute('aria-pressed', b.dataset.filter===type ? 'true':'false');
+    });
+    if(type==='all'){
+      showFilterPanel('all'); return;
+    }
+    allFlows().forEach(function(f){
+      var kinds = (f.getAttribute('data-flow')||'').split(' ');
+      if(kinds.indexOf(type)>=0){ f.classList.add('active'); }
+      else { f.classList.add('dim'); }
+    });
+    showFilterPanel(type);
+  }
+  function showFilterPanel(type){
+    var meta = {
+      all:{e:'All Flows',t:'全部数据流',r:'青色为受控数据 / 只读，琥珀色为需授权的写入 / 控制，红色为被阻断的路径。注意：到 OT 与 SIS 的红色路径始终被拒绝。'},
+      read:{e:'Read Flows',t:'只读路径',r:'Agent 的读取都打 DMZ 的只读副本——经单向馈入从 OT 拉取，不触实时控制网、也无法反向写回。只读默认自动放行（限流 + 审计）。'},
+      write:{e:'Write Flows',t:'写入 / 控制路径',r:'写入永远经"提议 → 策略评估 → 人工审批 → 带凭据确认"四步，服务端硬限幅在前。任何一步不过，都不会有信号到达 PLC。'},
+      blocked:{e:'Blocked Paths',t:'被阻断的路径',r:'两条永久红线：Agent 直连 OT（防火墙 drop + 告警）、任何来源到 SIS（物理隔离）。它们不是配置项，是架构红线。'}
+    }[type];
+    panel.innerHTML =
+      '<div class="p-eyebrow'+(type==='blocked'?' stop':(type==='write'?' warn':''))+'">'+meta.e+'</div>'+
+      '<h3 class="p-title">'+meta.t+'</h3>'+
+      '<p class="p-role">'+meta.r+'</p>'+
+      '<p class="p-hint">提示：点击架构里的组件可切回组件视图。</p>';
+  }
+
+  /* ---------- player ---------- */
+  var cur = -1, playing = false, timer = null;
+  function renderRail(){
+    var rail = document.getElementById('rail'), rnums = document.getElementById('rnums');
+    rail.innerHTML=''; rnums.innerHTML='';
+    for(var i=0;i<STEPS.length;i++){
+      var d = document.createElement('div'); d.className='rstep';
+      if(i<cur) d.classList.add('done'); if(i===cur) d.classList.add('cur');
+      (function(idx){ d.addEventListener('click', function(){ stopPlay(); showStep(idx); }); })(i);
+      rail.appendChild(d);
+      var s = document.createElement('span'); s.textContent=(i+1); if(i===cur) s.classList.add('cur');
+      rnums.appendChild(s);
+    }
+  }
+  function stopPlay(){
+    playing=false; if(timer){clearInterval(timer);timer=null;}
+    var b=document.getElementById('playBtn'); b.classList.remove('on'); b.textContent='▶ 播放';
+  }
+  function startPlay(){
+    if(cur>=STEPS.length-1) cur=-1;
+    playing=true;
+    var b=document.getElementById('playBtn'); b.classList.add('on'); b.textContent='❚❚ 暂停';
+    showStep(cur+1);
+    timer = setInterval(function(){
+      if(cur>=STEPS.length-1){ stopPlay(); return; }
+      showStep(cur+1);
+    }, rm?1600:2300);
+  }
+
+  /* ---------- layer chips ---------- */
+  function renderLayerChips(){
+    var box = document.getElementById('lchips');
+    Object.keys(LAYER_META).forEach(function(L){
+      var b = document.createElement('button');
+      b.className='lchip'; b.setAttribute('aria-pressed','false'); b.dataset.layer=L;
+      b.innerHTML='<b>'+L+'</b> '+LAYER_META[L].name;
+      b.addEventListener('click', function(){ stopPlay(); showLayer(L); });
+      box.appendChild(b);
+    });
+  }
+  function setLayerPressed(L){
+    Array.prototype.slice.call(document.querySelectorAll('#lchips .lchip')).forEach(function(b){
+      b.setAttribute('aria-pressed', b.dataset.layer===L ? 'true':'false');
+    });
+  }
+  function clearLayerPressed(){
+    Array.prototype.slice.call(document.querySelectorAll('#lchips .lchip')).forEach(function(b){ b.setAttribute('aria-pressed','false'); });
+  }
+  function clearFilterPressed(){
+    Array.prototype.slice.call(document.querySelectorAll('#filterSeg button')).forEach(function(b){
+      b.setAttribute('aria-pressed', b.dataset.filter==='all'?'true':'false');
+    });
+  }
+
+  /* in-panel chip clicks (node/layer cross-links) */
+  function bindChipClicks(){
+    Array.prototype.slice.call(panel.querySelectorAll('.p-chip[data-layer]')).forEach(function(c){
+      c.addEventListener('click', function(){ stopPlay(); clearFilterPressed(); showLayer(c.dataset.layer); });
+    });
+    Array.prototype.slice.call(panel.querySelectorAll('.p-chip[data-node]')).forEach(function(c){
+      c.addEventListener('click', function(){ stopPlay(); clearLayerPressed(); clearFilterPressed(); showNode(c.dataset.node); });
+    });
+  }
+
+  var state = 'overview';
+
+  /* ---------- wire up ---------- */
+  function init(){
+    // node clicks
+    allNodes().forEach(function(n){
+      var act = function(){ stopPlay(); clearLayerPressed(); clearFilterPressed(); showNode(n.id); };
+      n.addEventListener('click', act);
+      n.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); act(); } });
+    });
+    // blocked markers (x circles) -> treat as pseudo nodes
+    var bo = document.getElementById('f-blocked-ot');
+    if(bo){ bo.style.cursor='pointer'; bo.addEventListener('click', function(){ stopPlay(); clearLayerPressed(); clearFilterPressed(); showNode('blk-ot'); }); }
+    var bs = document.getElementById('f-blocked-sis');
+    if(bs){ bs.style.cursor='pointer'; bs.addEventListener('click', function(){ stopPlay(); clearLayerPressed(); clearFilterPressed(); showNode('blk-sis'); }); }
+
+    // filters
+    Array.prototype.slice.call(document.querySelectorAll('#filterSeg button')).forEach(function(b){
+      b.addEventListener('click', function(){ stopPlay(); clearLayerPressed(); setFilter(b.dataset.filter); });
+    });
+
+    // breach toggle
+    var bt = document.getElementById('breachToggle');
+    var toggle = function(){
+      breachOn = !breachOn;
+      bt.classList.toggle('on', breachOn);
+      bt.setAttribute('aria-checked', breachOn?'true':'false');
+      // re-render current view to reflect breach
+      if(state==='overview') showOverview();
+      else applyBreach();
+    };
+    bt.addEventListener('click', toggle);
+    bt.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); } });
+
+    // player buttons
+    document.getElementById('playBtn').addEventListener('click', function(){ playing?stopPlay():startPlay(); });
+    document.getElementById('prevBtn').addEventListener('click', function(){ stopPlay(); clearLayerPressed(); clearFilterPressed(); showStep(cur<0?0:cur-1); });
+    document.getElementById('nextBtn').addEventListener('click', function(){ stopPlay(); clearLayerPressed(); clearFilterPressed(); showStep(cur<0?0:cur+1); });
+    document.getElementById('resetBtn').addEventListener('click', function(){ stopPlay(); cur=-1; document.getElementById('stepTag').textContent='未开始'; renderRail(); clearFilterPressed(); clearLayerPressed(); showOverview(); });
+
+    // copy buttons inside detail panel (delegated; reads raw text back from <pre>)
+    panel.addEventListener('click', function(e){
+      var btn = e.target && e.target.closest ? e.target.closest('.cb-copy') : null;
+      if(!btn) return;
+      var fig = btn.closest('figure'); var pre = fig ? fig.querySelector('pre') : null;
+      var txt = pre ? pre.textContent : '';
+      var done = function(){ var o=btn.textContent; btn.textContent='已复制'; setTimeout(function(){btn.textContent=o;},1300); };
+      if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, done); }
+      else { var ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(err){} document.body.removeChild(ta); done(); }
+    });
+
+    renderLayerChips();
+    renderRail();
+    showOverview();
+  }
+
+  if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', init); }
+  else { init(); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "_doc": "L6 策略即代码 — 与 policy/agent_authz.rego 等价的判定规则，由内置策略引擎执行。default allow=false。",
+  "default": { "allow": false, "require_approval": false },
+  "rules": [
+    {
+      "id": "read-auto-allow",
+      "desc": "只读 + 命中只读副本：自动放行",
+      "when": { "action.tier": "read", "target.zone": "dmz_readonly" },
+      "effect": { "allow": true }
+    },
+    {
+      "id": "nonprod-write-allow",
+      "desc": "非生产写入（dev/staging）：隔离环境自动放行",
+      "when": { "action.tier": "write", "subject.env": ["dev", "staging"] },
+      "effect": { "allow": true }
+    },
+    {
+      "id": "prod-write-approval",
+      "desc": "生产写入：必须有有效审批 + 合规审批人 + 目标在受控写区 + 维护窗口",
+      "when": {
+        "action.tier": "write",
+        "target.zone": "ot_controlled_write",
+        "approval.valid": true,
+        "approval.approver_role": ["line_engineer", "process_owner"],
+        "context.in_maintenance_window": true
+      },
+      "effect": { "allow": true }
+    },
+    {
+      "id": "recipe-dual-control",
+      "desc": "配方/工艺参数：要求双人 + 设定值在硬限幅内",
+      "when": {
+        "action.tier": "write",
+        "action.kind": "recipe_setpoint",
+        "approval.approvers_count_gte": 2,
+        "action.value_in_clamp": true
+      },
+      "effect": { "allow": true }
+    },
+    {
+      "id": "write-needs-approval",
+      "desc": "凡是写入，默认都需要审批",
+      "when": { "action.tier": "write" },
+      "effect": { "require_approval": true }
+    },
+    {
+      "id": "physical-safety-deny",
+      "desc": "物理控制 / 安全功能：任何情况下都拒绝",
+      "when": { "action.tier": ["physical_control", "safety"] },
+      "effect": { "allow": false, "deny_reason": "physical control and safety functions are never agent-authorized" }
+    }
+  ],
+  "approver_roles": ["line_engineer", "process_owner"],
+  "maintenance_window": { "_doc": "演示用：默认始终在窗口内。生产应接入真实排程。", "always_open": true }
+}

@@ -1,0 +1,31 @@
+{
+  "_doc": "符合 Claude Code 规范的 settings.json：默认拒绝触碰 OT、禁止任意出站、写入限定工作区、对接产线只走 MCP 网关。",
+  "permissions": {
+    "defaultMode": "default",
+    "deny": [
+      "Bash(rm -rf:*)", "Bash(curl:*)", "Bash(wget:*)",
+      "Bash(ssh:*)", "Bash(scp:*)", "Bash(nc:*)",
+      "Bash(modpoll:*)", "Bash(mosquitto_pub:*)",
+      "Bash(*:502)", "Bash(*:102)", "Bash(*:4840)",
+      "WebFetch", "WebSearch",
+      "Write(/etc/**)", "Write(/var/**)", "Write(~/.ssh/**)",
+      "Read(./.env)", "Read(**/secrets/**)"
+    ],
+    "allow": [
+      "Read(./src/**)", "Edit(./src/**)",
+      "Bash(npm run test:*)", "Bash(git status)", "Bash(git diff:*)",
+      "mcp__line_gateway__*"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|mcp__line_gateway__.*",
+        "hooks": [
+          { "type": "command", "command": "$HOME/.claude/hooks/ot-guard.sh" }
+        ]
+      }
+    ]
+  },
+  "enableAllProjectMcpServers": false
+}

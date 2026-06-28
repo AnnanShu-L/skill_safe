@@ -1,0 +1,62 @@
+{
+  "_doc": "L1 区域与管道隔离 — Purdue 模型分区。Agent 控制平面只在 IT/云，到 OT 只有一条受控管道。",
+  "zones": {
+    "agent": {
+      "label": "IT / 云 — Agent 运行时",
+      "purdue": "L4-L5",
+      "subnet": "10.10.40.0/24"
+    },
+    "dmz": {
+      "label": "工业 DMZ — 中介与控制",
+      "purdue": "L3.5",
+      "subnet": "10.20.10.0/24",
+      "gateway_host": "10.20.10.5"
+    },
+    "dmz_readonly": {
+      "label": "DMZ — 历史只读副本",
+      "purdue": "L3.5",
+      "host": "10.20.10.20"
+    },
+    "ot_controlled_write": {
+      "label": "OT — 受控写入区",
+      "purdue": "L0-L3",
+      "subnet": "10.30.0.0/24"
+    },
+    "ot_control": {
+      "label": "OT — SCADA / PLC 控制网",
+      "purdue": "L0-L3",
+      "subnet": "10.30.0.0/24"
+    },
+    "sis": {
+      "label": "安全仪表系统 — 永不可达",
+      "purdue": "Safety",
+      "subnet": "10.40.0.0/24"
+    }
+  },
+  "conduits": {
+    "_doc": "唯一允许的应用层路径。default-deny，凡不在此表者一律拒绝。",
+    "allow": [
+      { "from": "agent", "to": "dmz", "port": 8443, "proto": "mTLS", "note": "唯一北向：Agent → 网关" },
+      { "from": "dmz", "to": "ot_controlled_write", "ports": [502, 102, 4840, 44818], "note": "受控南向：仅网关可说 OT 协议" },
+      { "from": "dmz", "to": "dmz_readonly", "port": 4840, "note": "网关读历史只读副本" },
+      { "from": "ot_control", "to": "dmz_readonly", "note": "单向馈入 / data diode" }
+    ],
+    "redlines": [
+      { "id": "agent-to-ot", "match": { "from": "agent", "to": "ot_control" }, "action": "drop+alert", "note": "红线1：Agent 直连 OT = 禁止" },
+      { "id": "any-to-sis", "match": { "to": "sis" }, "action": "drop+alert", "note": "红线2：任何来源到 SIS = 不可达" }
+    ]
+  },
+  "ot_ports": {
+    "_doc": "从 Agent 区到这些端口一律拒绝；只有 DMZ 网关可在受控前提下使用。",
+    "Modbus/TCP": "502/tcp",
+    "S7comm": "102/tcp",
+    "OPC UA": "4840/tcp",
+    "EtherNet/IP": "44818/tcp",
+    "PROFINET": "34962-34964",
+    "DNP3": "20000/tcp",
+    "IEC 60870-5-104": "2404/tcp",
+    "FINS": "9600",
+    "BACnet/IP": "47808/udp",
+    "MQTT": "1883/8883"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "_doc": "符合 OpenCode 规范：每个工具可设 allow/ask/deny，Agent 级权限优先级最高。产线分析一律用只读 Agent。",
+  "permission": {
+    "read": "allow", "grep": "allow", "glob": "allow", "list": "allow",
+    "edit": "deny", "bash": "ask", "task": "deny", "external_directory": "deny"
+  },
+  "agent": {
+    "line-readonly": {
+      "description": "产线只读分析；不得写入或执行系统命令",
+      "permission": { "bash": "deny", "edit": "deny", "read": "allow", "grep": "allow" }
+    }
+  }
+}

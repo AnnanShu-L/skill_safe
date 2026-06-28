@@ -1,0 +1,13 @@
+{
+  "_doc": "L6 受控写入硬限幅 — 受版本控制、需双签变更的安全配置。不是硬编码、更不由 Agent 决定。配置缺失 = 未授权 → 拒绝。",
+  "lines": {
+    "L3": {
+      "zone2.temp_sp": { "min": 820, "max": 860, "tol": 1.5, "unit": "°C", "label": "二区温度设定" },
+      "line.speed_sp": { "min": 0, "max": 12, "tol": 0.2, "unit": "m/min", "label": "线速度设定" }
+    },
+    "L4": {
+      "mixer.rpm_sp": { "min": 200, "max": 1400, "tol": 5, "unit": "rpm", "label": "搅拌转速设定" },
+      "feed.rate_sp": { "min": 0, "max": 50, "tol": 0.5, "unit": "kg/h", "label": "进料速率设定" }
+    }
+  }
+}

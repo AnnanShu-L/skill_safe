@@ -1,0 +1,27 @@
+{
+  "name": "line-agent-safe",
+  "version": "3.0.0",
+  "private": true,
+  "description": "产线 AI Agent 安全控制平面 — 先进架构：Hono + 官方 MCP SDK + Anthropic SDK(流式) + Zod + SQLite + Vite/React。七层纵深防御。唯一外部调用为大模型。",
+  "type": "module",
+  "workspaces": ["shared", "server", "web"],
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm:dev -w server\" \"npm:dev -w web\"",
+    "build": "npm run build -w shared && npm run build -w web && npm run build -w server",
+    "start": "node server/dist/index.js",
+    "typecheck": "tsc -b --noEmit shared server web 2>/dev/null || (npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web)",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
