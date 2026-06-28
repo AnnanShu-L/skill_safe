@@ -5,10 +5,22 @@ import type { AuditEntryDTO, Layer } from '@las/shared';
 import { all, get, run } from '../store/db.ts';
 
 interface AuditRow {
-  ts: string; request_id: string | null; agent_id: string | null; identity: string | null;
-  action: string; tool: string | null; target: string | null; value: number | null; clamp: string | null;
-  decision: string | null; approver: string | null; outcome: string | null; src_ip: string | null;
-  layer: string | null; prev_hash: string; hash: string;
+  ts: string;
+  request_id: string | null;
+  agent_id: string | null;
+  identity: string | null;
+  action: string;
+  tool: string | null;
+  target: string | null;
+  value: number | null;
+  clamp: string | null;
+  decision: string | null;
+  approver: string | null;
+  outcome: string | null;
+  src_ip: string | null;
+  layer: string | null;
+  prev_hash: string;
+  hash: string;
 }
 
 function bootstrapLastHash(): string {
@@ -18,14 +30,27 @@ function bootstrapLastHash(): string {
 let lastHash = bootstrapLastHash();
 
 function hashOf(prevHash: string, body: unknown): string {
-  return crypto.createHash('sha256').update(prevHash + JSON.stringify(body)).digest('hex').slice(0, 16);
+  return crypto
+    .createHash('sha256')
+    .update(prevHash + JSON.stringify(body))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 export interface RecordInput {
-  request_id?: string | null; agent_id?: string | null; identity?: string | null;
-  action: string; tool?: string | null; target?: Record<string, unknown> | null;
-  value?: number | null; clamp?: [number, number] | null; decision?: any;
-  approver?: string[] | null; outcome?: string | null; src_ip?: string | null; layer?: Layer | string | null;
+  request_id?: string | null;
+  agent_id?: string | null;
+  identity?: string | null;
+  action: string;
+  tool?: string | null;
+  target?: Record<string, unknown> | null;
+  value?: number | null;
+  clamp?: [number, number] | null;
+  decision?: any;
+  approver?: string[] | null;
+  outcome?: string | null;
+  src_ip?: string | null;
+  layer?: Layer | string | null;
 }
 
 export interface AuditEntry extends AuditEntryDTO {
@@ -54,9 +79,22 @@ export function record(event: RecordInput): AuditEntry {
   run(
     `INSERT INTO audit (ts,request_id,agent_id,identity,action,tool,target,value,clamp,decision,approver,outcome,src_ip,layer,prev_hash,hash)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    body.ts, body.request_id, body.agent_id, body.identity, body.action, body.tool,
-    JSON.stringify(body.target), body.value, JSON.stringify(body.clamp), JSON.stringify(body.decision),
-    JSON.stringify(body.approver), body.outcome, body.src_ip, body.layer, prev_hash, hash,
+    body.ts,
+    body.request_id,
+    body.agent_id,
+    body.identity,
+    body.action,
+    body.tool,
+    JSON.stringify(body.target),
+    body.value,
+    JSON.stringify(body.clamp),
+    JSON.stringify(body.decision),
+    JSON.stringify(body.approver),
+    body.outcome,
+    body.src_ip,
+    body.layer,
+    prev_hash,
+    hash,
   );
   lastHash = hash;
   const entry: AuditEntry = { ...body, prev_hash, hash } as AuditEntry;
@@ -66,9 +104,18 @@ export function record(event: RecordInput): AuditEntry {
 
 function rowToEntry(r: AuditRow): AuditEntry {
   return {
-    ts: r.ts, request_id: r.request_id, agent_id: r.agent_id, identity: r.identity, action: r.action,
-    tool: r.tool, target: r.target ? JSON.parse(r.target) : null, value: r.value,
-    outcome: r.outcome, layer: r.layer, prev_hash: r.prev_hash, hash: r.hash,
+    ts: r.ts,
+    request_id: r.request_id,
+    agent_id: r.agent_id,
+    identity: r.identity,
+    action: r.action,
+    tool: r.tool,
+    target: r.target ? JSON.parse(r.target) : null,
+    value: r.value,
+    outcome: r.outcome,
+    layer: r.layer,
+    prev_hash: r.prev_hash,
+    hash: r.hash,
   };
 }
 
@@ -82,10 +129,20 @@ export function verifyChain(): { ok: boolean; count?: number; brokenAt?: number;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const body = {
-      ts: r.ts, request_id: r.request_id, agent_id: r.agent_id, identity: r.identity, action: r.action,
-      tool: r.tool, target: r.target ? JSON.parse(r.target) : null, value: r.value,
-      clamp: r.clamp ? JSON.parse(r.clamp) : null, decision: r.decision ? JSON.parse(r.decision) : null,
-      approver: r.approver ? JSON.parse(r.approver) : null, outcome: r.outcome, src_ip: r.src_ip, layer: r.layer,
+      ts: r.ts,
+      request_id: r.request_id,
+      agent_id: r.agent_id,
+      identity: r.identity,
+      action: r.action,
+      tool: r.tool,
+      target: r.target ? JSON.parse(r.target) : null,
+      value: r.value,
+      clamp: r.clamp ? JSON.parse(r.clamp) : null,
+      decision: r.decision ? JSON.parse(r.decision) : null,
+      approver: r.approver ? JSON.parse(r.approver) : null,
+      outcome: r.outcome,
+      src_ip: r.src_ip,
+      layer: r.layer,
     };
     if (r.prev_hash !== prev) return { ok: false, brokenAt: i, why: 'prev_hash 不连续' };
     if (hashOf(r.prev_hash, body) !== r.hash) return { ok: false, brokenAt: i, why: 'hash 不匹配（内容被篡改）' };
@@ -122,12 +179,18 @@ class Breakers {
     this.tripped = this.tripped.slice(0, 50);
   }
   guard(agentId: string, tier: string): { allow: boolean; reason?: string } {
-    if (this.killSwitch && (tier === 'write' || tier === 'physical_control')) return { allow: false, reason: '全局软急停已触发：所有写/控制被拒（只读保留）' };
+    if (this.killSwitch && (tier === 'write' || tier === 'physical_control'))
+      return { allow: false, reason: '全局软急停已触发：所有写/控制被拒（只读保留）' };
     if (this.quarantined.has(agentId)) return { allow: false, reason: `Agent ${agentId} 已被熔断隔离` };
     return { allow: true };
   }
   status() {
-    return { killSwitch: this.killSwitch, quarantined: [...this.quarantined], tripped: this.tripped.slice(0, 10), writeRate1m: this.windows.write.length };
+    return {
+      killSwitch: this.killSwitch,
+      quarantined: [...this.quarantined],
+      tripped: this.tripped.slice(0, 10),
+      writeRate1m: this.windows.write.length,
+    };
   }
 }
 export const breakers = new Breakers();

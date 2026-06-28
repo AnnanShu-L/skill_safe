@@ -14,7 +14,10 @@ export interface TokenPayload {
   jti: string;
 }
 
-export function issueToken(o: { agentId: string; identity?: string; env?: string; ttlMs?: number }): { token: string; payload: TokenPayload } {
+export function issueToken(o: { agentId: string; identity?: string; env?: string; ttlMs?: number }): {
+  token: string;
+  payload: TokenPayload;
+} {
   const payload: TokenPayload = {
     agent_id: o.agentId,
     identity: o.identity || `spiffe://factory/agent/${o.agentId}`,
@@ -55,8 +58,16 @@ export function revokeToken(jti: string): void {
   revoked.add(jti);
 }
 
-export function signApproval(o: { ticket: string; approvers: string[]; role: string; ttlMs?: number }): { token: string } {
-  const payload = { ticket: o.ticket, approvers: o.approvers, approver_role: o.role, iat: Date.now(), exp: Date.now() + (o.ttlMs ?? 10 * 60 * 1000) };
+export function signApproval(o: { ticket: string; approvers: string[]; role: string; ttlMs?: number }): {
+  token: string;
+} {
+  const payload = {
+    ticket: o.ticket,
+    approvers: o.approvers,
+    approver_role: o.role,
+    iat: Date.now(),
+    exp: Date.now() + (o.ttlMs ?? 10 * 60 * 1000),
+  };
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = crypto.createHmac('sha256', `${SECRET}:approval`).update(body).digest('base64url');
   return { token: `${body}.${sig}` };

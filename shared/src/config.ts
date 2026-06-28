@@ -14,11 +14,13 @@ export const redlineSchema = z.object({
   action: z.string(),
   note: z.string(),
 });
-export const zonesSchema = z.object({
-  zones: z.record(z.string(), z.record(z.string(), z.unknown())),
-  conduits: z.object({ allow: z.array(conduitSchema), redlines: z.array(redlineSchema) }),
-  ot_ports: z.record(z.string(), z.string()),
-}).passthrough();
+export const zonesSchema = z
+  .object({
+    zones: z.record(z.string(), z.record(z.string(), z.unknown())),
+    conduits: z.object({ allow: z.array(conduitSchema), redlines: z.array(redlineSchema) }),
+    ot_ports: z.record(z.string(), z.string()),
+  })
+  .passthrough();
 
 export const limitSchema = z.object({
   min: z.number(),
@@ -27,9 +29,11 @@ export const limitSchema = z.object({
   unit: z.string(),
   label: z.string(),
 });
-export const safetyLimitsSchema = z.object({
-  lines: z.record(z.string(), z.record(z.string(), limitSchema)),
-}).passthrough();
+export const safetyLimitsSchema = z
+  .object({
+    lines: z.record(z.string(), z.record(z.string(), limitSchema)),
+  })
+  .passthrough();
 
 export const policyRuleSchema = z.object({
   id: z.string(),
@@ -41,12 +45,14 @@ export const policyRuleSchema = z.object({
     deny_reason: z.string().optional(),
   }),
 });
-export const policySchema = z.object({
-  default: z.object({ allow: z.boolean(), require_approval: z.boolean() }),
-  rules: z.array(policyRuleSchema),
-  approver_roles: z.array(z.string()),
-  maintenance_window: z.object({ always_open: z.boolean() }).passthrough(),
-}).passthrough();
+export const policySchema = z
+  .object({
+    default: z.object({ allow: z.boolean(), require_approval: z.boolean() }),
+    rules: z.array(policyRuleSchema),
+    approver_roles: z.array(z.string()),
+    maintenance_window: z.object({ always_open: z.boolean() }).passthrough(),
+  })
+  .passthrough();
 
 export type ZonesConfig = z.infer<typeof zonesSchema>;
 export type SafetyLimitsConfig = z.infer<typeof safetyLimitsSchema>;

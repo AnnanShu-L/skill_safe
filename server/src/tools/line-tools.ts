@@ -1,7 +1,7 @@
+import { allLimits } from '../layers/l6-clamp.ts';
 // 模拟 OT 现场：历史只读副本 + 受控写区 PLC 状态，存于 SQLite ot_kv。
 // 真实部署中走 OPC UA/Modbus 经 DMZ 网关；此处模拟以便本地运行。
 import { all, get, run } from '../store/db.ts';
-import { allLimits } from '../layers/l6-clamp.ts';
 
 interface OEE {
   availability: number;

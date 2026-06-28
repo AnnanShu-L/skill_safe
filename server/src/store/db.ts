@@ -1,9 +1,13 @@
 // ===== SQLite 驱动（唯一与具体驱动耦合的文件）=====
 // 用 Node 内置 node:sqlite（DatabaseSync），零原生编译。接口与 better-sqlite3 基本一致
 // （prepare().get/all/run、exec），未来如需更换驱动只改本文件。
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { DATA_DIR } from '../util/paths.ts';
+
+// 经 createRequire 加载内置 node:sqlite，避免打包器/测试器对该较新内置模块做静态重写。
+const require = createRequire(import.meta.url);
+const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 
 const DB_PATH = process.env.LAS_DB || path.join(DATA_DIR, 'line-agent-safe.db');
 
@@ -11,7 +15,7 @@ export const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
 // 轻量查询助手（统一 prepare 缓存）
-const cache = new Map<string, ReturnType<DatabaseSync['prepare']>>();
+const cache = new Map<string, ReturnType<typeof db.prepare>>();
 function stmt(sql: string) {
   let s = cache.get(sql);
   if (!s) {

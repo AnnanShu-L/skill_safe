@@ -1,13 +1,23 @@
 // 读取并用 Zod 校验配置文件（失败即抛，启动期暴露问题）。
 import { readFileSync } from 'node:fs';
-import { type PolicyConfig, policySchema, type SafetyLimitsConfig, safetyLimitsSchema, type ZonesConfig, zonesSchema } from '@las/shared';
+import {
+  type PolicyConfig,
+  type SafetyLimitsConfig,
+  type ZonesConfig,
+  policySchema,
+  safetyLimitsSchema,
+  zonesSchema,
+} from '@las/shared';
+import type { z } from 'zod';
 import { configPath } from './paths.ts';
-import { z } from 'zod';
 
 function loadValidated<T>(rel: string, schema: z.ZodType<T>): T {
   const raw = JSON.parse(readFileSync(configPath(rel), 'utf8'));
   const r = schema.safeParse(raw);
-  if (!r.success) throw new Error(`配置 ${rel} 校验失败：${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  if (!r.success)
+    throw new Error(
+      `配置 ${rel} 校验失败：${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+    );
   return r.data;
 }
 

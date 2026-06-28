@@ -3,12 +3,28 @@ import type { RuntimeKind, SandboxProfile } from '@las/shared';
 
 export const SANDBOX_PROFILES: Record<string, SandboxProfile> = {
   default: {
-    user: '65534:65534', readOnlyRootfs: true, capDrop: ['ALL'], noNewPrivileges: true,
-    network: 'egress-allowlist-only', pidsLimit: 256, memory: '2g', cpus: 1.5, seccomp: 'strict', ephemeral: true,
+    user: '65534:65534',
+    readOnlyRootfs: true,
+    capDrop: ['ALL'],
+    noNewPrivileges: true,
+    network: 'egress-allowlist-only',
+    pidsLimit: 256,
+    memory: '2g',
+    cpus: 1.5,
+    seccomp: 'strict',
+    ephemeral: true,
   },
   hardened: {
-    user: '65534:65534', readOnlyRootfs: true, capDrop: ['ALL'], noNewPrivileges: true,
-    network: 'none', pidsLimit: 128, memory: '1g', cpus: 1.0, seccomp: 'strict', ephemeral: true,
+    user: '65534:65534',
+    readOnlyRootfs: true,
+    capDrop: ['ALL'],
+    noNewPrivileges: true,
+    network: 'none',
+    pidsLimit: 128,
+    memory: '1g',
+    cpus: 1.0,
+    seccomp: 'strict',
+    ephemeral: true,
   },
 };
 

@@ -1,94 +1,90 @@
-# 产线 AI Agent 安全控制平面 · Line Agent Safe (TypeScript)
+# 产线 AI Agent 安全控制平面 · Line Agent Safe (v3)
 
-把那张「产线 AI Agent 安全架构」从交互图变成**真正能跑的系统**：一个 Agent 控制平面——
-你在聊天界面里和 Agent 对话，它对产线的**每一次工具调用都被七层纵深防御网关逐层评估**，
-界面实时展示 Agent 运行时循环（思考 → 钩子 → MCP 调用 → 决策链路）；并提供
-**技能管理**、**上下文管理**、**人工审批**、**审计/熔断**与**架构浏览**。
+把「产线 AI Agent 安全架构」从交互图变成**生产级、可构建、类型端到端**的系统：一个 Agent 控制平面——
+你在聊天界面里和 Agent 对话（**流式**），它对产线的**每一次工具调用都被七层纵深防御网关逐层评估**，
+界面实时展示运行时循环（思考 → 钩子 → MCP 调用 → 决策链路）；并提供
+**技能管理 / 上下文管理 / 人工审批 / 审计·熔断 / 运行时与策略 / 架构浏览**。
 
-- **TypeScript** 开发，类型完整（`tsc --noEmit` 通过）。
-- **运行时全部自研**：三个 Agent harness（claude-code / opencode / openclaw 规范）、
-  进程内 MCP 服务器、策略引擎、身份、审计、沙箱治理——全在本进程内实现。
-  **唯一的外部服务调用是大模型**，不依赖 OPA / Vault / Docker / 任何外部 MCP 服务。
-- **零运行依赖、零构建**：Node ≥ 22.6 原生执行 `.ts`，`node server.ts` 即可，无需 `npm install`。
+## 先进架构
 
----
+- **TypeScript 单仓多包**（npm workspaces）：`shared/` `server/` `web/`，类型经 `@las/shared` 跨端共享。
+- **真构建**：后端 `tsup`(esbuild) → `server/dist`；前端 `vite build` → `web/dist`；`tsc --noEmit` 类型门禁；`biome` lint/format；`vitest` 测试。
+- **成熟库**：
+  - HTTP：**Hono** + `@hono/node-server` + `@hono/zod-validator`
+  - MCP：**官方 `@modelcontextprotocol/sdk`**（`McpServer.registerTool`，进程内 `InMemoryTransport` + `Client`）
+  - LLM：**`@anthropic-ai/sdk`** `messages.stream()`（工具调用 + SSE 流式）
+  - 校验：**Zod**（工具入参/接口体/配置），并由 Zod 生成 JSON Schema 同时喂 MCP 与 Anthropic（单一真源）
+  - 持久化：**SQLite**（Node 内置 `node:sqlite`，零原生编译）——审计哈希链、工单、会话、OT 状态入库
+  - 前端：**Vite + React + TS** + TanStack Query
+- **唯一外部调用是大模型**：无 OPA/Vault/Docker/外部 MCP 等服务依赖。无 `ANTHROPIC_API_KEY` 时走进程内确定性规划器，跑**相同**的流式循环。
 
-## 一键启动
+## 运行
 
-需要 Node ≥ 22.6（已用 v24 验证，原生跑 TypeScript）。
-
-```bash
-cd skill_safe
-node server.ts
-# 打开 http://localhost:8080
-```
-
-- 默认是**确定性规划器**（无需 API Key，开箱即用），但走的是与真实模型**完全相同**的运行时循环。
-- 接真实模型：设 `ANTHROPIC_API_KEY`（可选 `ANTHROPIC_MODEL`，默认 `claude-opus-4-8`）。这是唯一的外部调用。
-
-可选开发校验：
+需要 **Node ≥ 22.5**（内置 `node:sqlite`；已用 v24 验证）。
 
 ```bash
-npm install          # 仅 devDependencies：typescript + @types/node（仅类型检查用）
-npm run typecheck    # tsc --noEmit
-node scripts/selftest.ts   # 端到端自测（先 node server.ts 起在 8080）
+npm install            # 安装全部 workspace 依赖（纯 JS，无原生编译）
+
+# 开发（推荐）：后端 :8080 + 前端 :5173（自动代理 /api、/events）
+npm run dev
+# 打开 http://localhost:5173
+
+# 生产：构建并由后端静态托管前端
+npm run build
+npm start              # http://localhost:8080
 ```
 
----
+接真实模型：设 `ANTHROPIC_API_KEY`（可选 `ANTHROPIC_MODEL`，默认 `claude-opus-4-8`）。
+
+质量门禁：
+
+```bash
+npm run typecheck      # 三包 tsc --noEmit
+npm run lint           # biome
+npm test               # vitest（22 项：七层 / 网关 / 运行时流式循环）
+```
 
 ## 自研 Agent 运行时（核心）
 
-`src/runtimes/` 是「运行时自己开发」的核心。`base.ts` 实现标准工具调用循环：
+`server/src/runtimes/base.ts` 是自研 harness 的核心，标准工具调用循环（**流式**）：
 
 ```
-模型(complete) → tool_use → Agent 侧权限 → PreToolUse 钩子 → 经 MCP 网关执行(七层) → tool_result → 回灌模型
+模型(stream) → tool_use → Agent 侧权限 → PreToolUse 钩子 → 经官方 MCP 客户端调用网关(七层) → tool_result → 回灌模型
 ```
 
-三个运行时各按其规范解析配置、派生权限、注入系统提示与沙箱：
+支持并行工具调用。三个运行时各按其规范解析配置：
 
-| 运行时 | 规范来源 | 权限模型 | 结果 |
-|---|---|---|---|
-| **claude-code** | `settings.json` permissions(allow/deny) + hooks + MCP | glob 规则匹配 + PreToolUse 钩子(ot-guard) | 可写（写入两步走 + 人工审批） |
-| **opencode** | `opencode.json` permission + Agent 级覆盖 | 按工具类别 allow/ask/deny | 只读（line-readonly） |
-| **openclaw** | `openclaw.json` 三道闸 + network:none | agent.tools ∩ sandbox.tools | 只读 + 容器断网 |
-
-唯一对外网络调用在 `src/llm/provider.ts`：真实路径用 `fetch` 调 Anthropic Messages API（工具调用），
-无 SDK；回退路径是进程内确定性规划器，产出相同的 `tool_use`/`text` 内容块，保证开箱即用。
+| 运行时 | 规范来源 | 结果 |
+|---|---|---|
+| **claude-code** | `settings.json` permissions(allow/deny) + hooks + MCP 命名 | 可写（两步 + 双人审批 + ot-guard 钩子） |
+| **opencode** | `opencode.json` permission + Agent 级覆盖 | 只读（line-readonly） |
+| **openclaw** | `openclaw.json` 三道闸 ∩ + network:none | 只读 + 容器断网 |
 
 ## 七层纵深防御（完全解耦）
 
-| 层 | 模块 | 职责 |
-|---|---|---|
-| L1 区域/管道 | `src/layers/l1-zoning.ts` | default-deny 管道；红线（Agent→OT、任何→SIS）拒绝并告警 |
-| L2 身份 | `src/layers/l2-identity.ts` | 每运行时独立服务身份 + 短时 HMAC 令牌；审批令牌签发/校验 |
-| L3 沙箱 | `src/layers/l3-sandbox.ts` | 非 root / 只读 fs / 丢能力 / 断网 画像与体检 |
-| L4 工具治理 | `src/layers/l4-tools.ts` | 只导出少数安全工具；急停/物理控制根本未导出 |
-| L5 人在回路 | `src/layers/l5-hitl.ts` | 写入挂工单；配方双人；带外审批令牌 |
-| L6 策略/护栏 | `src/layers/l6-policy.ts`、`l6-clamp.ts` | 内置规则引擎(≈Rego)逐次评估；服务端硬限幅 |
-| L7 审计/熔断 | `src/layers/l7-audit.ts` | 追加写 + 哈希链(WORM)；速率/拒绝熔断；全局软急停 |
-
-- **MCP 中介网关**：`src/mcp/server.ts`（JSON-RPC 2.0：initialize/tools/list/tools/call）+
-  `src/mcp/line-gateway.ts`（把网关 PEP 注册为 MCP 工具）。产线侧唯一入口。
-- **网关 PEP**：`src/gateway.ts` 每次调用产出可视化决策链路 trace。
+`server/src/layers/l1..l7.ts` 各一个模块；`server/src/gateway.ts` 为 PEP，每次调用产出可视化决策链路 trace。
+L1 区域/管道（红线：Agent→OT、任何→SIS 拒绝）· L2 身份（短时令牌）· L3 沙箱 · L4 工具治理 + Zod 入参校验
+（急停/物理控制根本未导出）· L5 人在回路（双人审批）· L6 策略引擎 + 硬限幅 · L7 审计哈希链 + 熔断 + 软急停。
 
 ## 目录
 
 ```
-server.ts                 HTTP 服务（零依赖路由 + 静态 + 全部 API）
-tsconfig.json             严格类型（erasableSyntaxOnly，兼容 Node 原生执行）
-config/                   分层配置 + 三规范 Agent 配置样本
-src/types.ts              共享类型（含对齐 Anthropic 的 LLM 消息类型）
-src/layers/               七层各一个模块
-src/gateway.ts            网关 PEP
-src/mcp/                  进程内 MCP 服务器 + line_gateway 实例
-src/llm/provider.ts       大模型提供方（唯一外部调用）+ 确定性回退
-src/runtimes/             自研运行时：base 循环 + 三规范适配器 + 权限 + 钩子
-src/context/              上下文管理（展示消息 + LLM 转录 + 自动压缩）
-src/skills/               技能管理（SKILL.md frontmatter + 工具治理）
-src/tools/                模拟 OT 现场（只读副本 + 受控写区 PLC）
-public/                   前端（聊天/技能/上下文/审批/审计/运行时/架构）
-scripts/selftest.ts       端到端自测
+shared/src/      跨端 Zod schema + 类型（tools/domain/api/events/config）
+server/src/
+  layers/        七层
+  gateway.ts     网关 PEP（七层编排 + trace）
+  mcp/           官方 MCP SDK：line_gateway server + 进程内 client
+  llm/           Anthropic SDK 流式 + 确定性回退
+  runtimes/      自研运行时：base 流式循环 + 三规范适配 + 权限 + 钩子
+  context/       上下文管理（SQLite，会话/消息/LLM 转录/自动压缩）
+  store/db.ts    SQLite 驱动（唯一驱动耦合点）+ 迁移
+  http/app.ts    Hono 路由 + SSE
+  service/chat.ts 聊天服务（驱动流式循环 + 持久化）
+  index.ts       入口（静态托管 web/dist）
+  test/          vitest 单测 + 集成
+web/src/         Vite + React + TS 前端（7 视图，流式聊天 + 七层 trace）
+config/          zones / safety_limits / policy + 三规范 Agent 配置
+skills/          技能库（SKILL.md）
 ```
 
-> 参考实现，用于演示与验证架构。真实落地需把模拟 OT 替换为经 DMZ 网关的真实 OPC UA/Modbus 读写、
-> 接入真实排程与功能安全评审，并经 OT 安全评审。
+> 参考实现。真实落地需把模拟 OT 替换为经 DMZ 网关的真实 OPC UA/Modbus 读写、接入真实排程与功能安全评审。

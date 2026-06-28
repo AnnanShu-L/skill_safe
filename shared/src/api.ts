@@ -32,7 +32,13 @@ export interface DisplayMessageDTO {
   role: 'user' | 'assistant' | 'summary';
   content: string;
   tokens: number;
-  meta: { steps?: LoopStep[]; runtime?: RuntimeKind; model?: string; ticket?: string | null; compaction?: string } | null;
+  meta: {
+    steps?: LoopStep[];
+    runtime?: RuntimeKind;
+    model?: string;
+    ticket?: string | null;
+    compaction?: string;
+  } | null;
   ts: string;
 }
 export interface CompactionDTO {

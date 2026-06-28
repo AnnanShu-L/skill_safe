@@ -12,8 +12,12 @@ export function toolsForAgent(agent: AgentIdentity): ToolName[] {
   return visible;
 }
 
-export function governTool(agent: AgentIdentity, toolName: string): { allow: boolean; reason?: string; tool?: ToolDef } {
-  if (NEVER_EXPOSED.includes(toolName)) return { allow: false, reason: `工具 '${toolName}' 根本未在网关导出（架构红线）` };
+export function governTool(
+  agent: AgentIdentity,
+  toolName: string,
+): { allow: boolean; reason?: string; tool?: ToolDef } {
+  if (NEVER_EXPOSED.includes(toolName))
+    return { allow: false, reason: `工具 '${toolName}' 根本未在网关导出（架构红线）` };
   const tool = (TOOL_CATALOG as Record<string, ToolDef>)[toolName];
   if (!tool) return { allow: false, reason: `未知工具 '${toolName}'` };
   if (!toolsForAgent(agent).includes(toolName as ToolName)) {

@@ -1,6 +1,6 @@
 // ===== 技能（Skill）管理 =====
 // 技能 = 带 frontmatter 的 Markdown（对齐 Claude Code SKILL.md）。CRUD + 工具治理。
-import { existsSync, mkdirSync, promises as fs } from 'node:fs';
+import { promises as fs, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { type Governance, NEVER_EXPOSED, type SkillDTO, type SkillMeta, TOOL_CATALOG } from '@las/shared';
 import { SKILLS_DIR } from '../util/paths.ts';
@@ -15,7 +15,12 @@ export function parseFrontmatter(text: string): { meta: SkillMeta; body: string 
     const kv = /^([\w-]+):\s*(.*)$/.exec(line.trim());
     if (!kv) continue;
     let v: string | string[] = kv[2].trim();
-    if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean);
+    if (/^\[.*\]$/.test(v))
+      v = v
+        .slice(1, -1)
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
     (meta as any)[kv[1]] = v;
   }
   return { meta, body: m[2] };
@@ -24,7 +29,11 @@ export function toFrontmatter(meta: SkillMeta, body: string): string {
   const lines = Object.entries(meta).map(([k, v]) => `${k}: ${Array.isArray(v) ? `[${v.join(', ')}]` : v}`);
   return `---\n${lines.join('\n')}\n---\n${body || ''}`;
 }
-const slug = (s: string) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+const slug = (s: string) =>
+  String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 
 export function governSkill(meta: SkillMeta): Governance {
   const raw = meta['allowed-tools'];

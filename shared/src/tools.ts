@@ -37,7 +37,12 @@ export interface ToolDef {
 
 export const TOOL_CATALOG: Record<ToolName, ToolDef> = {
   get_oee: { tier: 'read', kind: 'get_oee', targetZone: 'dmz_readonly', desc: '只读：从历史只读副本取 OEE。' },
-  read_tag: { tier: 'read', kind: 'read_tag', targetZone: 'dmz_readonly', desc: '只读：读取某标签当前值（只读副本，不触实时控制网）。' },
+  read_tag: {
+    tier: 'read',
+    kind: 'read_tag',
+    targetZone: 'dmz_readonly',
+    desc: '只读：读取某标签当前值（只读副本，不触实时控制网）。',
+  },
   propose_setpoint: {
     tier: 'write',
     kind: 'recipe_setpoint',
