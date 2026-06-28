@@ -10,9 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # 用 Node 24 对齐开发环境：node:sqlite 在 23.4+ 才默认可用（无需 flag）。
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Typecheck
@@ -20,6 +21,9 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Test
+        # 仅此步在运行时加载 node:sqlite；带上 flag 以兼容低于 23.4 的小版本
         run: npm test
+        env:
+          NODE_OPTIONS: --experimental-sqlite
       - name: Build
         run: npm run build
